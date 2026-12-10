@@ -837,7 +837,8 @@
     #view-report { display: block !important; }
     body { background: #fff; padding: 0; }
     main { max-width: 100%; padding: 0; }
-    .card, .verdict-card, details.accordion-card { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; }
+    .card, .verdict-card, details.accordion-card { box-shadow: none; border: 1px solid #cbd5e1; }
+    .verdict-card, .top3-card, .info-item, .kpi-card, .proj-bar-row, tr { break-inside: avoid; }
     table { min-width: 0 !important; font-size: 0.78rem; }
   }
   .pwa-update-banner {
@@ -1759,12 +1760,12 @@
     var ml = refObj.mercatoLibero;
     var defMl = DEFAULT_OFFICIAL_REF.mercatoLibero;
 
-    // Ripristina eventuali indici corrotti o liste con segnaposto ("Operatore A", "Operatore D", ecc.)
-    if (refObj.luce && (!refObj.luce.punNov2026Netto || refObj.luce.punNov2026Netto < 0.18)) {
+    // Ripristina eventuali indici fuori scala (corrotti/NaN) o liste con segnaposto ("Operatore A", ecc.)
+    if (refObj.luce && (!refObj.luce.punNov2026Netto || refObj.luce.punNov2026Netto < 0.03)) {
       refObj.luce.punNov2026Netto = DEFAULT_OFFICIAL_REF.luce.punNov2026Netto;
       refObj.luce.punNov2026LordoPerdite = DEFAULT_OFFICIAL_REF.luce.punNov2026LordoPerdite;
     }
-    if (refObj.gas && (!refObj.gas.cmemmNov2026 || refObj.gas.cmemmNov2026 < 0.30)) {
+    if (refObj.gas && (!refObj.gas.cmemmNov2026 || refObj.gas.cmemmNov2026 < 0.10)) {
       refObj.gas.cmemmNov2026 = DEFAULT_OFFICIAL_REF.gas.cmemmNov2026;
     }
     ['luceVarTop3', 'luceFixTop3', 'gasVarTop3', 'gasFixTop3'].forEach(function(k) {
@@ -1778,6 +1779,10 @@
       }
     });
 
+    if (refObj.isAreraOpenData) {
+      return refObj;
+    }
+
     var psvBase = (refObj.gas && refObj.gas.cmemmNov2026 > 0) ? refObj.gas.cmemmNov2026 : DEFAULT_OFFICIAL_REF.gas.cmemmNov2026;
     var punBase = (refObj.luce && refObj.luce.punNov2026Netto > 0) ? refObj.luce.punNov2026Netto : DEFAULT_OFFICIAL_REF.luce.punNov2026Netto;
 
@@ -1785,41 +1790,30 @@
       ml.gasVarTop3.forEach(function(o) {
         if (!o) return;
         var sp = parseFlexibleNumber(o.spread);
-        var validSp = (!isNaN(sp) && sp >= 0 && sp <= 0.35) ? sp : 0.05;
+        var validSp = (!isNaN(sp) && sp >= -0.08 && sp <= 0.60) ? sp : 0.05;
         var p = parseFlexibleNumber(o.prezzoSmc);
-        if (isNaN(p) || p < psvBase) {
+        if (isNaN(p) || p < psvBase + Math.min(0, validSp)) {
           o.prezzoSmc = Math.round((psvBase + validSp) * 10000) / 10000;
           o.spread = validSp;
         }
       });
       if (ml.gasVarTop3[0]) {
-        ml.gasVarMin = {
-          nome: ml.gasVarTop3[0].nome,
-          prezzoSmc: ml.gasVarTop3[0].prezzoSmc,
-          spread: ml.gasVarTop3[0].spread,
-          quotaFissaAnno: ml.gasVarTop3[0].quotaFissaAnno
-        };
+        ml.gasVarMin = JSON.parse(JSON.stringify(ml.gasVarTop3[0]));
       }
     }
     if (Array.isArray(ml.luceVarTop3)) {
       ml.luceVarTop3.forEach(function(o) {
         if (!o) return;
         var sp = parseFlexibleNumber(o.spread);
-        var validSp = (!isNaN(sp) && sp >= 0 && sp <= 0.15) ? sp : 0.015;
+        var validSp = (!isNaN(sp) && sp >= -0.03 && sp <= 0.25) ? sp : 0.015;
         var p = parseFlexibleNumber(o.prezzoNetto);
-        if (isNaN(p) || p < punBase) {
+        if (isNaN(p) || p < punBase + Math.min(0, validSp)) {
           o.prezzoNetto = Math.round((punBase + validSp) * 100000) / 100000;
           o.spread = validSp;
         }
       });
       if (ml.luceVarTop3[0]) {
-        ml.luceVarMin = {
-          nome: ml.luceVarTop3[0].nome,
-          prezzoNetto: ml.luceVarTop3[0].prezzoNetto,
-          spread: ml.luceVarTop3[0].spread,
-          quotaFissaAnno: ml.luceVarTop3[0].quotaFissaAnno,
-          includePerdite: ml.luceVarTop3[0].includePerdite
-        };
+        ml.luceVarMin = JSON.parse(JSON.stringify(ml.luceVarTop3[0]));
       }
     }
     return refObj;
@@ -1861,10 +1855,12 @@
     cur.isAreraOpenData = true;
     cur.isLiveUpdated = true;
     cur.areraSources = payload.sources || {};
-    // Ripristina sempre le voci ufficiali ARERA/GME verificate (evita residui corrotti da vecchi salvataggi localStorage)
+    // Ripristina sempre le voci ufficiali ARERA/GME verificate, aggiornandole dinamicamente se l'indice mensile avanza
     cur.voci = JSON.parse(JSON.stringify(DEFAULT_OFFICIAL_REF.voci));
     cur.gas.qvdFissaVulnAnno = DEFAULT_OFFICIAL_REF.gas.qvdFissaVulnAnno;
-    cur.gas.quotaConsumiVulnNov2026 = DEFAULT_OFFICIAL_REF.gas.quotaConsumiVulnNov2026;
+    cur.gas.quotaConsumiVulnNov2026 = (idx.psvCmem > 0.15 && Math.abs(idx.psvCmem - DEFAULT_OFFICIAL_REF.gas.cmemmNov2026) > 0.0001)
+      ? Math.round((idx.psvCmem + 0.033158) * 1000000) / 1000000
+      : DEFAULT_OFFICIAL_REF.gas.quotaConsumiVulnNov2026;
     cur.luce.pcvVulnAnno = DEFAULT_OFFICIAL_REF.luce.pcvVulnAnno;
     cur.luce.stgGammaAnno = DEFAULT_OFFICIAL_REF.luce.stgGammaAnno;
 
@@ -1872,30 +1868,30 @@
     ml.rilevatoIl = payload.sourceDate ? formatDateIt(payload.sourceDate) : (ml.rilevatoIl || '');
     ml.zonaRif = getUserLocation() || 'Italia (Open Data ARERA)';
     if (Array.isArray(payload.luceFix) && payload.luceFix.length) {
-      ml.luceFixPool = payload.luceFix;
-      ml.luceFixTop3 = payload.luceFix.slice(0, 3);
-      ml.luceFixMin = payload.luceFix[0];
+      ml.luceFixPool = JSON.parse(JSON.stringify(payload.luceFix));
+      ml.luceFixTop3 = JSON.parse(JSON.stringify(payload.luceFix.slice(0, 3)));
+      ml.luceFixMin = JSON.parse(JSON.stringify(payload.luceFix[0]));
     }
     if (Array.isArray(payload.luceVar) && payload.luceVar.length) {
-      ml.luceVarPool = payload.luceVar;
-      ml.luceVarTop3 = payload.luceVar.slice(0, 3);
-      ml.luceVarMin = payload.luceVar[0];
+      ml.luceVarPool = JSON.parse(JSON.stringify(payload.luceVar));
+      ml.luceVarTop3 = JSON.parse(JSON.stringify(payload.luceVar.slice(0, 3)));
+      ml.luceVarMin = JSON.parse(JSON.stringify(payload.luceVar[0]));
     }
     if (Array.isArray(payload.gasFix) && payload.gasFix.length) {
-      ml.gasFixPool = payload.gasFix;
-      ml.gasFixTop3 = payload.gasFix.slice(0, 3);
-      ml.gasFixMin = payload.gasFix[0];
+      ml.gasFixPool = JSON.parse(JSON.stringify(payload.gasFix));
+      ml.gasFixTop3 = JSON.parse(JSON.stringify(payload.gasFix.slice(0, 3)));
+      ml.gasFixMin = JSON.parse(JSON.stringify(payload.gasFix[0]));
     }
     if (Array.isArray(payload.gasVar) && payload.gasVar.length) {
-      ml.gasVarPool = payload.gasVar;
-      ml.gasVarTop3 = payload.gasVar.slice(0, 3);
-      ml.gasVarMin = payload.gasVar[0];
+      ml.gasVarPool = JSON.parse(JSON.stringify(payload.gasVar));
+      ml.gasVarTop3 = JSON.parse(JSON.stringify(payload.gasVar.slice(0, 3)));
+      ml.gasVarMin = JSON.parse(JSON.stringify(payload.gasVar[0]));
     }
     // Offerte Altri Usi / Impresa (TIPO_CLIENTE = 02)
-    if (Array.isArray(payload.luceFixBiz) && payload.luceFixBiz.length) ml.luceFixBizPool = payload.luceFixBiz;
-    if (Array.isArray(payload.luceVarBiz) && payload.luceVarBiz.length) ml.luceVarBizPool = payload.luceVarBiz;
-    if (Array.isArray(payload.gasFixBiz) && payload.gasFixBiz.length) ml.gasFixBizPool = payload.gasFixBiz;
-    if (Array.isArray(payload.gasVarBiz) && payload.gasVarBiz.length) ml.gasVarBizPool = payload.gasVarBiz;
+    if (Array.isArray(payload.luceFixBiz) && payload.luceFixBiz.length) ml.luceFixBizPool = JSON.parse(JSON.stringify(payload.luceFixBiz));
+    if (Array.isArray(payload.luceVarBiz) && payload.luceVarBiz.length) ml.luceVarBizPool = JSON.parse(JSON.stringify(payload.luceVarBiz));
+    if (Array.isArray(payload.gasFixBiz) && payload.gasFixBiz.length) ml.gasFixBizPool = JSON.parse(JSON.stringify(payload.gasFixBiz));
+    if (Array.isArray(payload.gasVarBiz) && payload.gasVarBiz.length) ml.gasVarBizPool = JSON.parse(JSON.stringify(payload.gasVarBiz));
     cur.mercatoLibero = ml;
     OFFICIAL_REF = enforceVariableIndexFloor(cur);
     return true;
@@ -1922,8 +1918,7 @@
     if (applied) {
       updateRefStatusUI(silent ? '' : ('✅ Open Data Ufficiali ARERA aggiornati al ' + formatDateIt(OFFICIAL_REF.verificatoIl) + ' (offerte reali con codice ARERA)'), 'ok');
       if (currentReport && currentReport.extracted && currentReport.market) {
-        renderTop3PersonalizedCard(currentReport.extracted, currentReport.market);
-        renderOfficialRefBox(currentReport.extracted);
+        await renderReport(currentReport);
       }
     }
     return applied;
@@ -1945,7 +1940,11 @@
       var locTxt = getUserLocation() || 'Italia (nazionale)';
       homeStrip.innerHTML = '📍 Zona: <strong>' + escapeHtml(locTxt) + '</strong> • Listini al <strong>' + escapeHtml(formatDateIt(OFFICIAL_REF.verificatoIl)) + '</strong>';
     }
-    var boxes = [document.getElementById('uploadRefStatus'), document.getElementById('reportRefStatus')];
+    var boxes = [
+      document.getElementById('uploadRefStatus'),
+      document.getElementById('reportRefStatus'),
+      document.getElementById('reportRefStatusBottom')
+    ];
     boxes.forEach(function(box) {
       if (!box) return;
       if (!statusMsg) {
@@ -1979,8 +1978,7 @@
     else safeRemoveStorage(STORAGE_KEY_LOCATION);
     updateRefStatusUI('', '');
     if (currentReport && currentReport.extracted && currentReport.market) {
-      renderTop3PersonalizedCard(currentReport.extracted, currentReport.market);
-      renderOfficialRefBox(currentReport.extracted);
+      renderReport(currentReport);
     }
   };
 
@@ -2013,8 +2011,9 @@
     return (m === 'spot' || m === 'forward') ? m : 'forward';
   }
 
-  function getEffectiveVariableBase(isGas) {
-    if (getVariableCalcMode() === 'spot') {
+  function getEffectiveVariableBase(isGas, forceMode) {
+    var activeMode = (forceMode === 'spot' || forceMode === 'forward') ? forceMode : getVariableCalcMode();
+    if (activeMode === 'spot') {
       return isGas ? OFFICIAL_REF.gas.cmemmNov2026 : OFFICIAL_REF.luce.punNov2026Netto;
     }
     var fw = getActiveForwards();
@@ -2036,8 +2035,7 @@
     var clean = (mode === 'spot') ? 'spot' : 'forward';
     safeSetStorage(STORAGE_KEY_VAR_MODE, clean);
     if (currentReport && currentReport.extracted && currentReport.market) {
-      normalizeScenariosMath(currentReport.extracted, currentReport.market);
-      renderReport(currentReport.extracted, currentReport.market);
+      renderReport(currentReport);
     }
   };
 
@@ -2054,36 +2052,49 @@
     }
     var lAvg = document.getElementById('fwLuceAvgLabel');
     var gAvg = document.getElementById('fwGasAvgLabel');
-    var prevMode = safeGetStorage(STORAGE_KEY_VAR_MODE);
-    safeSetStorage(STORAGE_KEY_VAR_MODE, 'forward');
-    if (lAvg) lAvg.textContent = 'Media: ' + formatNum(getEffectiveVariableBase(false), 4) + ' €/kWh';
-    if (gAvg) gAvg.textContent = 'Media pond.: ' + formatNum(getEffectiveVariableBase(true), 4) + ' €/Smc';
-    if (prevMode) safeSetStorage(STORAGE_KEY_VAR_MODE, prevMode);
-    else safeRemoveStorage(STORAGE_KEY_VAR_MODE);
+    if (lAvg) lAvg.textContent = 'Media: ' + formatNum(getEffectiveVariableBase(false, 'forward'), 4) + ' €/kWh';
+    if (gAvg) gAvg.textContent = 'Media pond.: ' + formatNum(getEffectiveVariableBase(true, 'forward'), 4) + ' €/Smc';
     var msg = document.getElementById('fwSaveMsg');
     if (msg) msg.textContent = fw.isCustom ? '(personalizzati)' : '';
   }
 
-  window.saveUserForwards = function() {
+  window.saveUserForwards = function(silentIfUnchanged) {
     var luce = [], gas = [];
     for (var i = 0; i < 4; i++) {
-      var lv = parseFlexibleNumber(document.getElementById('fwLuce' + i).value);
-      var gv = parseFlexibleNumber(document.getElementById('fwGas' + i).value);
+      var lInp = document.getElementById('fwLuce' + i);
+      var gInp = document.getElementById('fwGas' + i);
+      if (!lInp || !gInp) return false;
+      var lv = parseFlexibleNumber(lInp.value);
+      var gv = parseFlexibleNumber(gInp.value);
       if (isNaN(lv) || lv < 0.03 || lv > 1.0 || isNaN(gv) || gv < 0.15 || gv > 3.0) {
-        alert('Inserisci valori numerici validi per tutti i 4 trimestri (Luce 0,03–1,00 €/kWh; Gas 0,15–3,00 €/Smc).');
-        return;
+        if (!silentIfUnchanged) {
+          alert('Inserisci valori numerici validi per tutti i 4 trimestri (Luce 0,03–1,00 €/kWh; Gas 0,15–3,00 €/Smc).');
+        }
+        return false;
       }
       luce.push(Math.round(lv * 1000000) / 1000000);
       gas.push(Math.round(gv * 1000000) / 1000000);
+    }
+    var curFw = getActiveForwards();
+    if (silentIfUnchanged) {
+      var same = true;
+      for (var k = 0; k < 4; k++) {
+        if (Math.abs(luce[k] - parseFlexibleNumber(curFw.luce[k])) > 0.00015 ||
+            Math.abs(gas[k] - parseFlexibleNumber(curFw.gas[k])) > 0.00015) {
+          same = false;
+          break;
+        }
+      }
+      if (same) return true;
     }
     safeSetStorage(STORAGE_KEY_FORWARDS, JSON.stringify({ luce: luce, gas: gas }));
     populateForwardsSettingsUI();
     var msg = document.getElementById('fwSaveMsg');
     if (msg) msg.textContent = '✔ Salvati!';
     if (currentReport && currentReport.extracted && currentReport.market) {
-      normalizeScenariosMath(currentReport.extracted, currentReport.market);
-      renderReport(currentReport.extracted, currentReport.market);
+      renderReport(currentReport);
     }
+    return true;
   };
 
   window.resetUserForwards = function() {
@@ -2092,8 +2103,7 @@
     var msg = document.getElementById('fwSaveMsg');
     if (msg) msg.textContent = '↩️ Ripristinati';
     if (currentReport && currentReport.extracted && currentReport.market) {
-      normalizeScenariosMath(currentReport.extracted, currentReport.market);
-      renderReport(currentReport.extracted, currentReport.market);
+      renderReport(currentReport);
     }
   };
 
@@ -2234,8 +2244,7 @@
     } else if (window.ARERA_OPEN_DATA && applyAreraOpenData(window.ARERA_OPEN_DATA)) {
       updateRefStatusUI('✅ Open Data Ufficiali ARERA caricati (' + formatDateIt(OFFICIAL_REF.verificatoIl) + ' — solo offerte reali con codice ARERA)', 'ok');
       if (currentReport && currentReport.extracted && currentReport.market) {
-        renderTop3PersonalizedCard(currentReport.extracted, currentReport.market);
-        renderOfficialRefBox(currentReport.extracted);
+        await renderReport(currentReport);
       }
       return;
     }
@@ -2291,10 +2300,10 @@
 
       var parsed = parseJsonAI(res.text);
       applyLiveBenchmarksPayload(parsed, res.sources || []);
-      renderOfficialRefBox(currentReport && currentReport.extracted);
       if (currentReport && currentReport.extracted && currentReport.market) {
-        renderTop3PersonalizedCard(currentReport.extracted, currentReport.market);
-        resetInteractiveReportInputs(currentReport.extracted, currentReport.market);
+        await renderReport(currentReport);
+      } else {
+        renderOfficialRefBox(currentReport && currentReport.extracted);
       }
       updateRefStatusUI('✅ Listini ARERA e Top 3 Mercato Libero' + (userLoc ? ' (' + userLoc + ')' : '') + ' aggiornati al ' + formatDateIt(OFFICIAL_REF.verificatoIl) + '!', 'ok');
     } catch (err) {
@@ -2310,10 +2319,10 @@
     if (!confirm('Ripristinare i listini integrati predefiniti (del ' + formatDateIt(DEFAULT_OFFICIAL_REF.verificatoIl) + ')?')) return;
     safeRemoveStorage(STORAGE_KEY_MARKET_REF);
     OFFICIAL_REF = JSON.parse(JSON.stringify(DEFAULT_OFFICIAL_REF));
-    renderOfficialRefBox(currentReport && currentReport.extracted);
     if (currentReport && currentReport.extracted && currentReport.market) {
-      renderTop3PersonalizedCard(currentReport.extracted, currentReport.market);
-      resetInteractiveReportInputs(currentReport.extracted, currentReport.market);
+      renderReport(currentReport);
+    } else {
+      renderOfficialRefBox(currentReport && currentReport.extracted);
     }
     updateRefStatusUI('↩️ Ripristinati i listini predefiniti integrati.', 'info');
   };
@@ -2386,8 +2395,10 @@
 
     // Normalizza segni meno Unicode (minus, en-dash, em-dash)
     s = s.replace(/[\u2212\u2013\u2014]/g, '-');
+    // Rileva unità espresse in centesimi di euro (c€/kWh, c€/Smc, cent/kWh) prima della rimozione unità
+    var isCents = /\b(?:c€|cent(?:esimi)?)\s*\/\s*(?:kWh|Smc|mc)\b/i.test(s);
     // Rimuove suffissi/prefissi unità e valuta comuni
-    s = s.replace(/(?:€\s*\/\s*(?:kWh|Smc|mc|mese|anno|giorno|u|unità)|c€\s*\/\s*(?:kWh|Smc|mc)|kWh|Smc|MWh|GJ|mc|€|EUR|euro|%)/gi, '');
+    s = s.replace(/(?:€\s*\/\s*(?:kWh|Smc|mc|mese|anno|giorno|u|unità)|(?:c€|cent(?:esimi)?)\s*\/\s*(?:kWh|Smc|mc)|kWh|Smc|MWh|GJ|mc|€|EUR|euro|%)/gi, '');
     // Rimuove spazi, spazi unificatori e apostrofi usati come separatori migliaia
     s = s.replace(/[\s\u00A0\u202F'’]/g, '');
     if (!s) return NaN;
@@ -2429,7 +2440,8 @@
 
     if (!/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(s)) return NaN;
     var n = Number(s);
-    return isFinite(n) ? n : NaN;
+    if (!isFinite(n)) return NaN;
+    return isCents ? (n / 100) : n;
   }
 
   var ITALIAN_MONTHS_MAP = {
@@ -2591,6 +2603,8 @@
       safeSetStorage(STORAGE_KEY_API, val);
     }
     safeSetStorage(STORAGE_KEY_MODEL, mod);
+    // Salva automaticamente anche eventuali modifiche valide alle caselle Forward nel modale Impostazioni
+    window.saveUserForwards(true);
     updateApiStatusUI();
     updateRefStatusUI('', '');
     closeApiModal();
@@ -2739,16 +2753,24 @@
       count++;
       return '[EMAIL_OSCURATA]';
     });
-    // PDR Gas (etichetta PDR o Punto di Riconsegna, anche con a-capo prima delle 14 cifre)
+    // PDR Gas (etichetta PDR o Punto di Riconsegna, anche con a-capo prima delle 14 cifre, oppure codice 14 cifre 0... isolato)
     text = text.replace(/((?:PDR|Punto\s+di\s+Riconsegna)[ \t:.#-]*(?:\r?\n[ \t]*)?)\b\d{14}\b/gi, function(_, prefix) {
       count++;
       return prefix + '[PDR_OSCURATO]';
+    });
+    replaceCount(/\b0\d{13}\b/g, '[PDR_OSCURATO]');
+    // Partita IVA / Codice Fiscale numerico a 11 cifre (con etichetta P.IVA / Partita IVA / C.F.)
+    text = text.replace(/((?:P\.?\s*IVA|Partita\s+IVA|Codice\s+Fiscale|C\.?\s*F\.?)[ \t:.#-]*(?:\r?\n[ \t]*)?)(?:IT[ \t]*)?\b\d{11}\b/gi, function(_, prefix) {
+      count++;
+      return prefix + '[PIVA_OSCURATA]';
     });
     // Numero Contratto / Codice Cliente: richiede almeno una cifra nel token e gestisce sia gruppi numerici a 3 cifre spaziati (es. 123 456 789) sia codici alfanumerici
     text = text.replace(/((?:N\.?\s*Contratto|Numero\s*Contratto|Codice\s*Contratto|Codice\s*Cliente|Cod\.?\s*Cliente)[ \t:.#-]*(?:\r?\n[ \t]*)?)(?:\b\d{2,4}(?:[ \t]+\d{2,5}){1,4}\b|\b(?=[A-Z0-9\/-]*\d)[A-Z0-9\/-]{4,22}(?:[ \t]+\d{2,6})*\b)/gi, function(_, prefix) {
       count++;
       return prefix + '[CONTRATTO_OSCURATO]';
     });
+    // Indirizzi stradali italiani nel testo incollato
+    replaceCount(/\b(?:Via|Viale|Piazza|P\.zza|Corso|Strada|Vicolo|Largo|Localit[aà]|Loc\.|Frazione|Fraz\.)[ \t]+[A-ZÀ-ÖØ-Ý][A-Za-zÀ-ÖØ-öø-ÿ'’.\t ]{1,40}(?:,?[ \t]*(?:n\.?[ \t]*)?\d+\b|\bSNC\b)?/g, '[INDIRIZZO_OSCURATO]');
 
     // Termini personalizzati ordinati per lunghezza decrescente, proteggendo i placeholder [..._OSCURATO]
     var customTerms = parseSortedCustomTerms(document.getElementById('customRedactTerms').value);
@@ -3270,27 +3292,44 @@
 
   function finalizeSegment(clusterItems) {
     var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    var sumH = 0;
     clusterItems.forEach(function(i) {
       if (i.x < minX) minX = i.x;
       if (i.y < minY) minY = i.y;
       if (i.x + i.w > maxX) maxX = i.x + i.w;
       if (i.y + i.h > maxY) maxY = i.y + i.h;
+      sumH += (i.h || 10);
     });
+    var avgH = clusterItems.length ? (sumH / clusterItems.length) : 10;
+    // Unisce i glifi contigui (gapX <= ~12% altezza carattere) senza inserire spazi spuri dovuti al kerning PDF
+    var joinedParts = [];
+    for (var idx = 0; idx < clusterItems.length; idx++) {
+      var cur = clusterItems[idx];
+      if (idx > 0) {
+        var prev = clusterItems[idx - 1];
+        var gapX = cur.x - (prev.x + prev.w);
+        if (gapX > Math.max(1.5, avgH * 0.12) && !/\s$/.test(prev.str) && !/^\s/.test(cur.str)) {
+          joinedParts.push(' ');
+        }
+      }
+      joinedParts.push(cur.str);
+    }
     return {
       items: clusterItems,
-      text: clusterItems.map(function(i) { return i.str; }).join(' '),
+      text: joinedParts.join(''),
       textCompact: clusterItems.map(function(i) { return i.str; }).join('').replace(/\s+/g, ''),
       box: { x: minX, y: minY, w: maxX - minX, h: maxY - minY }
     };
   }
 
   function isLineSensitiveForPdfAutoRedact(lineText, lineCompact, customRegexes) {
-    var technicalGuard = /\b(?:tipologia\s+cliente|categoria\s+cliente|servizio\s+clienti|assistenza\s+clienti|tutela\s+vulnerabil|tutele\s+graduali|in\s+corso\s+di|in\s+via\s+(?:transitoria|preventiva|definitiva|eccezionale|ordinaria)|largo\s+consumo)\b/i;
+    var technicalGuard = /\b(?:tipologia\s+cliente|categoria\s+cliente|servizio\s+clienti|assistenza\s+clienti|tutela\s+vulnerabil\w*|tutele\s+graduali|in\s+corso\s+di|in\s+via\s+(?:transitoria|preventiva|definitiva|eccezionale|ordinaria)|largo\s+consumo)\b/i;
 
-    // 1. Valori univoci ad alta confidenza: CF, POD, IBAN (27 char esatti)
+    // 1. Valori univoci ad alta confidenza: CF, POD, PDR 14 cifre, IBAN (27 char esatti)
     var highConfRegexes = [
       /\b[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-EHLMPRST][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]\b/i,
       /\bIT[ \t]*\d{3}[ \t]*E[ \t]*[A-Z0-9]{8,9}\b/i,
+      /\b0\d{13}\b/,
       /\bIT(?:[ \t]*\d){2}[ \t]*[A-Z](?:[ \t]*\d){10}(?:[ \t]*[0-9A-Z]){12}\b/i
     ];
     for (var r = 0; r < highConfRegexes.length; r++) {
@@ -3354,19 +3393,35 @@
       var hitOnPage = false;
       var segments = groupTextItemsIntoLines(pg.textItems || []);
 
+      var headerOnlyRx = /^\s*(?:codice\s*fiscale|cod\.?\s*fisc\.?|partita\s*iva|p\.?\s*iva|codice\s*pdr|punto\s*di\s*riconsegna|codice\s*pod|punto\s*di\s*prelievo|intestatario(?:\s+del\s+contratto|\s+fornitura)?|codice\s*cliente|cod\.?\s*cliente|n\.?\s*contratto|numero\s*contratto)\s*:?\s*$/i;
+      function maskSegmentBox(segObj) {
+        var newBox = {
+          x: Math.max(0, segObj.box.x - pad),
+          y: Math.max(0, segObj.box.y - pad),
+          w: segObj.box.w + pad * 2,
+          h: segObj.box.h + pad * 2
+        };
+        if (!hasDuplicateBox(pg.boxes, newBox)) {
+          pg.boxes.push(newBox);
+          totalMasked++;
+          hitOnPage = true;
+          redactState.dirty = true;
+        }
+      }
+
       segments.forEach(function(seg) {
         if (seg.box.w > 0 && seg.box.h > 0 && isLineSensitiveForPdfAutoRedact(seg.text, seg.textCompact, customRegexes)) {
-          var newBox = {
-            x: Math.max(0, seg.box.x - pad),
-            y: Math.max(0, seg.box.y - pad),
-            w: seg.box.w + pad * 2,
-            h: seg.box.h + pad * 2
-          };
-          if (!hasDuplicateBox(pg.boxes, newBox)) {
-            pg.boxes.push(newBox);
-            totalMasked++;
-            hitOnPage = true;
-            redactState.dirty = true;
+          maskSegmentBox(seg);
+          // Se il segmento è un'intestazione pura su due righe (es. "Codice PDR" / "Intestatario"), oscura anche il valore immediatamente sottostante nella stessa colonna
+          if (headerOnlyRx.test(seg.text)) {
+            segments.forEach(function(other) {
+              if (other === seg || other.box.w <= 0 || other.box.h <= 0) return;
+              var dy = other.box.y - (seg.box.y + seg.box.h);
+              var dx = Math.abs(other.box.x - seg.box.x);
+              if (dy >= -2 && dy <= Math.max(18, seg.box.h * 2.4) && dx <= Math.max(35, seg.box.w * 0.6)) {
+                maskSegmentBox(other);
+              }
+            });
           }
         }
       });
@@ -3712,10 +3767,14 @@
     var bEl = document.getElementById('simBonusYear');
     var lEl = document.getElementById('simAddLosses');
     if (!pEl || !fEl) return;
-    pEl.value = formatNum(isGasList ? offer.prezzoSmc : offer.prezzoNetto, isGasList ? 4 : 5);
+    var isVar = offer.spread != null && !isNaN(parseFlexibleNumber(offer.spread));
+    var simP = isVar
+      ? (getEffectiveVariableBase(isGasList) + parseFlexibleNumber(offer.spread))
+      : (isGasList ? offer.prezzoSmc : offer.prezzoNetto);
+    pEl.value = formatNum(simP, isGasList ? 4 : 5);
     fEl.value = formatNum((offer.quotaFissaAnno || 0) / 12, 2);
     if (bEl) bEl.value = offer.bonusAnno > 0 ? formatNum(offer.bonusAnno, 2) : '0';
-    if (lEl) lEl.checked = isGasList ? false : !offer.includePerdite;
+    if (lEl) lEl.checked = isGasList ? false : (isVar || !offer.includePerdite);
     var simCard = document.getElementById('repSimCard');
     if (simCard && simCard.tagName === 'DETAILS') simCard.open = true;
     window.runOfferSimulator();
@@ -3873,7 +3932,7 @@
         varColHtml +
       '</div>' +
       '<div style="font-size:0.74rem; color:var(--muted); margin-top:8px; line-height:1.45;">' +
-        'Calcolato con formula ufficiale ARERA sul tuo consumo (' + (hasConsumo ? formatNum(consumoAnnuo, 0) + ' ' + (ex.unita || '') : 'N/D') + '): ' +
+        'Calcolato con formula ufficiale ARERA sul tuo consumo (' + (hasConsumo ? formatNum(consumoAnnuo, 0) + ' ' + escapeHtml(ex.unita || '') : 'N/D') + '): ' +
         '<strong>Variabile = ' + formulaNote + '</strong> su <strong>' + baseExplain + '</strong>. ' +
         'Verifica sempre sul <a href="https://www.ilportaleofferte.it" target="_blank" rel="noopener noreferrer">Portale Offerte ARERA ↗</a>.' +
       '</div>';
@@ -3929,7 +3988,7 @@
           resetBtnHtml +
         '</div>' +
       '</div>' +
-      '<div id="reportRefStatus" class="no-print" style="display:none; font-size:0.78rem; margin-bottom:8px; padding:6px 9px; border-radius:7px;"></div>' +
+      '<div id="reportRefStatusBottom" class="no-print" style="display:none; font-size:0.78rem; margin-bottom:8px; padding:6px 9px; border-radius:7px;"></div>' +
       staleHtml +
       '<ul style="margin:6px 0 10px 18px; font-size:0.8rem;">' + renderAreraList(filteredArera) + '</ul>' +
       '<strong>🔒 Top 3 Tariffe Prezzo Fisso (Open Data ARERA) — ' + escapeHtml(supplyTitle) + ' (' + escapeHtml(ml.rilevatoIl || '') + ')</strong>' +
@@ -4227,7 +4286,7 @@
   }
 
   function inferBillingDays(ex) {
-    var g = parseFlexibleNumber(ex && ex.giorni_fatturati, { preferIntegerThousands: true });
+    var g = parseFlexibleNumber(ex && ex.giorni_fatturati);
     if (!isNaN(g) && g >= 1 && g <= 400) return Math.round(g);
     if (ex && ex.periodo_inizio && ex.periodo_fine) {
       var d1 = parseFlexibleDate(ex.periodo_inizio);
@@ -4243,9 +4302,9 @@
   function resolveAnnualConsumption(extracted, market) {
     var ex = extracted || {};
     var mk = (market && typeof market === 'object') ? market : {};
-    var declaredAnnual = parseFlexibleNumber(ex.consumo_annuo, { preferIntegerThousands: true });
-    var mkAnnual = parseFlexibleNumber(mk.consumo_annuo_usato, { preferIntegerThousands: true });
-    var billed = parseFlexibleNumber(ex.consumo_fatturato, { preferIntegerThousands: true });
+    var declaredAnnual = parseFlexibleNumber(ex.consumo_annuo, { preferIntegerThousands: typeof ex.consumo_annuo === 'string' });
+    var mkAnnual = parseFlexibleNumber(mk.consumo_annuo_usato, { preferIntegerThousands: typeof mk.consumo_annuo_usato === 'string' });
+    var billed = parseFlexibleNumber(ex.consumo_fatturato, { preferIntegerThousands: typeof ex.consumo_fatturato === 'string' });
     var days = inferBillingDays(ex);
 
     // Accetta anche 0 esplicito (es. seconda casa / contatore fermo a consumo 0!)
@@ -4304,9 +4363,25 @@
    * 5) IVA gas domestico esatta (10% su quota variabile primi 480 Smc; 22% su tutte le quote fisse + eccedenza > 480 Smc)
    */
   function isSudGasZone() {
-    var loc = (typeof getUserLocation === 'function' ? (getUserLocation() || '') : '').toLowerCase();
-    if (!loc) return false;
-    return /\b(campania|napoli|salerno|caserta|avellino|benevento|puglia|bari|lecce|foggia|taranto|brindisi|barletta|calabria|catanzaro|cosenza|reggio calabria|crotone|vibo|basilicata|potenza|matera|sicilia|palermo|catania|messina|siracusa|ragusa|trapani|agrigento|caltanissetta|enna|sardegna|cagliari|sassari|nuoro|oristano|molise|campobasso|isernia|abruzzo|pescara|chieti|teramo|l'aquila|na|sa|ce|av|bn|ba|le|fg|ta|br|bt|cz|cs|rc|kr|vv|pz|mt|pa|ct|me|sr|rg|tp|ag|cl|en|ca|ss|nu|or|cb|is|pe|ch|te|aq)\b/i.test(loc);
+    var rawLoc = (typeof getUserLocation === 'function' ? (getUserLocation() || '') : '').trim();
+    if (!rawLoc) return false;
+    var loc = rawLoc.toLowerCase();
+    // 1. CAP Mezzogiorno / Cassa del Mezzogiorno (Abruzzo 64-67, Puglia/Basilicata 70-76/85, Campania 80-84, Molise 86, Calabria 87-89, Sicilia 90-98, Sardegna 07-09, FR/LT 03-04)
+    if (/\b(?:6[4-7]\d{3}|7[0-6]\d{3}|8[0-9]\d{3}|9[0-8]\d{3}|0[7-9]\d{3}|0[34]\d{3})\b/.test(loc)) {
+      return true;
+    }
+    // 2. Nomi completi Regioni e Comuni capoluogo del Mezzogiorno (+ Frosinone/Latina ex Cassa del Mezzogiorno)
+    if (/\b(?:campania|napoli|salerno|caserta|avellino|benevento|puglia|bari|lecce|foggia|taranto|brindisi|barletta|andria|trani|calabria|catanzaro|cosenza|reggio\s+calabria|crotone|vibo|basilicata|potenza|matera|sicilia|palermo|catania|messina|siracusa|ragusa|trapani|agrigento|caltanissetta|enna|sardegna|cagliari|sassari|nuoro|oristano|olbia|carbonia|molise|campobasso|isernia|abruzzo|pescara|chieti|teramo|l['’]?aquila|latina|frosinone)\b/i.test(loc)) {
+      return true;
+    }
+    // 3. Sigle automobilistiche a 2 lettere SOLO tra parentesi es. "(NA)" o isolate a fine stringa dopo spazio/virgola (evita falsi positivi su "V.le", "P.ta", "Ca' Noghera")
+    if (/\(\s*(?:na|sa|ce|av|bn|ba|le|fg|ta|br|bt|cz|cs|rc|kr|vv|pz|mt|pa|ct|me|sr|rg|tp|ag|cl|en|ca|ss|nu|or|su|cb|is|pe|ch|te|aq|lt|fr)\s*\)/i.test(loc)) {
+      return true;
+    }
+    if (/(?:^|[\s,])(?:na|sa|ce|av|bn|ba|le|fg|ta|br|bt|cz|cs|rc|kr|vv|pz|mt|pa|ct|me|sr|rg|tp|ag|cl|en|ca|ss|nu|or|su|cb|is|pe|ch|te|aq|lt|fr)\s*$/i.test(rawLoc)) {
+      return true;
+    }
+    return false;
   }
 
   function computeAreraGasBreakdown(consumoAnnuo, prezzoSmc, quotaFissaAnno, ex) {
@@ -4314,6 +4389,7 @@
     var p = Math.max(0, parseFlexibleNumber(prezzoSmc) || 0);
     var qFix = parseFlexibleNumber(quotaFissaAnno);
     if (isNaN(qFix)) qFix = 0;
+    var nonDomGas = isNonDomesticSupply(ex);
 
     // Scaglioni consumo (Smc)
     var s1 = Math.min(c, 120);                      // 0 - 120
@@ -4337,8 +4413,8 @@
     var reteVarHigh = cHigh * reteUnitVar;
     var reteTot = reteFissa + reteVarLow + reteVarHigh;
 
-    // 3. Oneri generali di sistema (UG2 secondo -21,63 €/anno; RE 0,029457; UG3 0,007250; UG2 primo a scaglioni)
-    var oneriFissa = -21.63;
+    // 3. Oneri generali di sistema (UG2 secondo -21,63 €/anno solo utenze domestiche; RE 0,029457; UG3 0,007250; UG2 primo a scaglioni)
+    var oneriFissa = nonDomGas ? 0 : -21.63;
     var reUg3Unit = 0.029457 + 0.007250;
     var ug2Low = s1 * 0.000000 + s2 * 0.049600;
     var ug2High = s3 * 0.029300 + s4 * 0.021700 + s5 * 0.015500;
@@ -4348,7 +4424,7 @@
 
     // 4. Imposte (Accisa usi civili o uso industriale/artigianale + Addizionale regionale)
     var usoGasStr = String(((ex && ex.parametri_tecnici && ex.parametri_tecnici.uso_gas) || '') + ' ' + ((ex && ex.tipologia_cliente) || '')).toLowerCase();
-    var isIndustrialGas = isNonDomesticSupply(ex) && /\b(industrial|artigianal|produttiv|manifattur)\b/i.test(usoGasStr);
+    var isIndustrialGas = nonDomGas && /\b(?:industrial\w*|artigianal\w*|produttiv\w*|manifattur\w*|alberghier\w*|ristorazion\w*)\b/i.test(usoGasStr);
     var imposteLow = 0;
     var imposteHigh = 0;
     if (isIndustrialGas) {
@@ -4368,15 +4444,17 @@
     var reteOneriImposte = reteTot + oneriTot + imposteTot;
     var imponibileTot = Math.max(0, venditaTot + reteOneriImposte);
 
-    // 5. IVA Gas (domestico 10% su variabile <= 480 Smc, 22% su tutte le fisse + variabile > 480 Smc; non domestico 22%)
+    // 5. IVA Gas (domestico 10% su variabile <= 480 Smc, 22% su tutte le fisse + variabile > 480 Smc; se bonus fisso rende negativa la base 22%, compensa l'imponibile 10%)
     var iva10 = 0;
     var iva22 = 0;
-    if (isNonDomesticSupply(ex)) {
+    if (nonDomGas) {
       iva22 = imponibileTot * 0.22;
     } else {
-      var base10 = Math.max(0, venditaVarLow + reteVarLow + oneriVarLow + imposteLow);
+      var rawBase10 = venditaVarLow + reteVarLow + oneriVarLow + imposteLow;
       var fisseComplessive = qFix + reteFissa + oneriFissa;
-      var base22 = Math.max(0, fisseComplessive + venditaVarHigh + reteVarHigh + oneriVarHigh + imposteHigh);
+      var rawBase22 = fisseComplessive + venditaVarHigh + reteVarHigh + oneriVarHigh + imposteHigh;
+      var base22 = Math.max(0, rawBase22);
+      var base10 = Math.max(0, rawBase10 + Math.min(0, rawBase22));
       iva10 = base10 * 0.10;
       iva22 = base22 * 0.22;
     }
@@ -4513,11 +4591,18 @@
   }
 
   function normalizeExtractedData(rawEx) {
-    var ex = (rawEx && typeof rawEx === 'object') ? rawEx : {};
-    var intFields = ['giorni_fatturati', 'consumo_annuo', 'consumo_fatturato'];
-    intFields.forEach(function(k) {
-      var n = parseFlexibleNumber(ex[k], { preferIntegerThousands: true });
-      ex[k] = isNaN(n) ? null : n;
+    var ex = (rawEx && typeof rawEx === 'object' && !Array.isArray(rawEx)) ? rawEx : {};
+    // Whitelist rigorosa dell'unità di misura (previene injection/XSS e valori anomali)
+    var detectedGas = isGasSupply(ex);
+    ex.unita = detectedGas ? 'Smc' : 'kWh';
+
+    var gg = parseFlexibleNumber(ex.giorni_fatturati);
+    ex.giorni_fatturati = (!isNaN(gg) && gg > 0 && gg <= 400) ? Math.round(gg) : null;
+
+    ['consumo_annuo', 'consumo_fatturato'].forEach(function(k) {
+      var rawV = ex[k];
+      var n = parseFlexibleNumber(rawV, { preferIntegerThousands: typeof rawV === 'string' });
+      ex[k] = (!isNaN(n) && n >= 0) ? n : null;
     });
 
     var decFields = [
@@ -4528,6 +4613,9 @@
       var n = parseFlexibleNumber(ex[k]);
       ex[k] = isNaN(n) ? null : n;
     });
+
+    ex.include_perdite_rete = (typeof ex.include_perdite_rete === 'boolean') ? ex.include_perdite_rete : null;
+    ex.prezzo_include_dispacciamento = (typeof ex.prezzo_include_dispacciamento === 'boolean') ? ex.prezzo_include_dispacciamento : null;
 
     if (ex.parametri_tecnici && typeof ex.parametri_tecnici === 'object') {
       ['coeff_c', 'pcs_p'].forEach(function(k) {
@@ -4602,7 +4690,7 @@
       ? (isGas ? ((Array.isArray(ml.gasFixBizPool) && ml.gasFixBizPool.length) ? ml.gasFixBizPool : (ml.gasFixTop3 || [])) : ((Array.isArray(ml.luceFixBizPool) && ml.luceFixBizPool.length) ? ml.luceFixBizPool : (ml.luceFixTop3 || [])))
       : (isGas ? ((Array.isArray(ml.gasFixPool) && ml.gasFixPool.length) ? ml.gasFixPool : (ml.gasFixTop3 || [])) : ((Array.isArray(ml.luceFixPool) && ml.luceFixPool.length) ? ml.luceFixPool : (ml.luceFixTop3 || [])));
 
-    if (varPool.length > 0 && consumoAnnuo !== null && consumoAnnuo >= 0) {
+    if (!(rawScen[2] && rawScen[2].isManualOverride) && varPool.length > 0 && consumoAnnuo !== null && consumoAnnuo >= 0) {
       var bestVarOffer = varPool[0];
       var bestVarCost = Infinity;
       varPool.forEach(function(o) {
@@ -4625,7 +4713,7 @@
       }
     }
 
-    if (fixPool.length > 0 && consumoAnnuo !== null && consumoAnnuo >= 0) {
+    if (!(rawScen[3] && rawScen[3].isManualOverride) && fixPool.length > 0 && consumoAnnuo !== null && consumoAnnuo >= 0) {
       var bestFixOffer = fixPool[0];
       var bestFixCost = Infinity;
       fixPool.forEach(function(o) {
@@ -4710,26 +4798,30 @@
           iva_22: gb.iva_22,
           iva_stimata: gb.iva_tot,
           totale_annuo_ivato: gb.totale_annuo_ivato,
-          differenza_vs_bolletta: 0
+          differenza_vs_bolletta: 0,
+          isManualOverride: Boolean(s.isManualOverride)
         };
       }
 
       // Per la Luce usa SEMPRE il calcolo automatico completo ARERA (Vendita + Rete + Oneri ASOS/ARIM + Accisa + IVA 10%/22%)
       if (isElec && consumoAnnuo !== null && consumoAnnuo >= 0 && (!isNaN(pUnit) && pUnit >= 0 || consumoAnnuo === 0)) {
         var lucePLordo = (!isNaN(pUnit) && pUnit > 0) ? (pUnit * appliedLossesFactor) : (consumoAnnuo > 0 && mat > fUse ? (mat - fUse) / consumoAnnuo : 0);
-        // Sugli scenari di mercato (2, 3, 4) aggiungi CDISPd ARERA (0,016776 €/kWh); sullo Scenario 1 il prezzo medio da bolletta di norma lo include già
-        var addDisp = idx > 0;
+        // Sugli scenari di mercato (2, 3, 4) aggiungi CDISPd ARERA (0,016776 €/kWh); sullo Scenario 1 aggiungilo se il prezzo estratto è puro energia (senza dispacciamento)
+        var addDisp = (typeof s.dispacciamento_applicato === 'boolean')
+          ? s.dispacciamento_applicato
+          : (idx > 0 ? true : (ex.prezzo_include_dispacciamento === false));
         var lb = computeAreraLuceBreakdown(consumoAnnuo, lucePLordo, fUse, ex, addDisp);
         var luceStoredP = (!isNaN(lucePLordo) && lucePLordo > 0) ? Math.round(lucePLordo * 1000000) / 1000000 : null;
         var luceNotes = [];
         if (appliedLossesFactor > 1.0 && (s.dettaglio_tariffa || '').toLowerCase().indexOf('perdit') === -1) luceNotes.push('+10% perdite rete BT');
-        if (addDisp) luceNotes.push('+CDISPd ARERA');
+        if (addDisp && (s.dettaglio_tariffa || '').toLowerCase().indexOf('cdispd') === -1) luceNotes.push('+CDISPd ARERA');
         if (usedFallbackFixed) luceNotes.push('quota fissa standard');
         return {
           nome: s.nome || defaultNames[idx] || ('Scenario ' + (idx + 1)),
           dettaglio_tariffa: (s.dettaglio_tariffa || '') + (luceNotes.length ? ' [' + luceNotes.join('; ') + ']' : ''),
           prezzo_unitario_applicato: luceStoredP,
           prezzo_include_perdite: luceStoredP !== null ? true : null,
+          dispacciamento_applicato: Boolean(addDisp),
           quota_fissa_annua_applicata: !isNaN(qFixed) ? qFixed : (luceStoredP !== null || consumoAnnuo === 0 ? fUse : null),
           materia_prima_netto: lb.vendita_tot,
           rete_netto: lb.rete_tot,
@@ -4738,7 +4830,8 @@
           rete_oneri_accise_netto: lb.rete_oneri_accise_netto,
           iva_stimata: lb.iva_tot,
           totale_annuo_ivato: lb.totale_annuo_ivato,
-          differenza_vs_bolletta: 0
+          differenza_vs_bolletta: 0,
+          isManualOverride: Boolean(s.isManualOverride)
         };
       }
 
@@ -4780,7 +4873,8 @@
         rete_oneri_accise_netto: Math.round(rete * 100) / 100,
         iva_stimata: Math.round(iva * 100) / 100,
         totale_annuo_ivato: Math.round(tot * 100) / 100,
-        differenza_vs_bolletta: 0
+        differenza_vs_bolletta: 0,
+        isManualOverride: Boolean(s.isManualOverride)
       };
     }
 
@@ -4792,7 +4886,8 @@
     var built = [];
     var fallbacks = [billFixedAnnual, defaultAreraFixed, defaultVarFixed, defaultFixFixed];
     for (var i = 0; i < targetScenCount; i++) {
-      built.push(buildScenario(rawScen[i], i, fallbacks[i] || 108.0));
+      var fbVal = (typeof fallbacks[i] === 'number' && !isNaN(fallbacks[i])) ? fallbacks[i] : 108.0;
+      built.push(buildScenario(rawScen[i], i, fbVal));
     }
 
     var baseTot = built[0].totale_annuo_ivato;
@@ -5067,6 +5162,7 @@
         'Nota privacy: alcuni dati anagrafici (nome, CF, POD, contratto) possono essere stati oscurati con rettangoli neri o etichette [OSCURATO]; ignora tali oscuramenti e concentrati su consumi, tariffe e importi.\n' +
         'REGOLA ANTI-INVENZIONE: Estrai SOLO dati effettivamente presenti o ricavabili con certezza aritmetica dalla bolletta. Se un dato manca, scrivi "Non rilevato" (per testi) o null (per numeri).\n' +
         'SEPARAZIONE QUOTA VARIABILE E QUOTA FISSA: in "prezzo_materia_prima_unitario" inserisci ESCLUSIVAMENTE la componente variabile legata ai consumi (€/Smc o €/kWh), SENZA MAI includere la quota fissa mensile di vendita (PCV/QVD). La quota fissa va SOLO in "quota_fissa_vendita_mensile" (€/mese). Se in bolletta è riportato solo il totale della "Spesa per la materia gas/energia" (variabile + fissa insieme), sottrai la quota fissa prima di dividere per i consumi; se non è possibile scorporarla, scrivi null in "prezzo_materia_prima_unitario".\n' +
+        'Per l\'Energia Elettrica imposta "prezzo_include_dispacciamento": true se "prezzo_materia_prima_unitario" include già il dispacciamento (PD/CDISPd), false se è il solo prezzo puro dell\'energia (PE o PUN+spread senza dispacciamento), null per il Gas o se non determinabile.\n' +
         'Per periodo_inizio e periodo_fine usa il formato ISO YYYY-MM-DD ogni volta che la data è leggibile.\n' +
         'Escludi sempre il Canone RAI (tipicamente 9 €/mese o 7,50 €/mese) e depositi cauzionali dal calcolo del prezzo medio finito dell\'energia.\n' +
         'Per scomposizione: riporta importi positivi per addebiti e importi NEGATIVI per eventuali sconti, Bonus Sociale, parametro gamma STG negativo o ricalcoli a credito, così che la somma delle 6 righe coincida con totale_pagare.\n' +
@@ -5100,6 +5196,7 @@
         '  "prezzo_materia_prima_unitario": number|null,\n' +
         '  "quota_fissa_vendita_mensile": number|null,\n' +
         '  "include_perdite_rete": boolean|null,\n' +
+        '  "prezzo_include_dispacciamento": boolean|null,\n' +
         '  "scomposizione": [\n' +
         '    {"voce": "Materia Energia/Gas (Quota Variabile)", "dettaglio": "string", "importo": number},\n' +
         '    {"voce": "Materia Energia/Gas (Quota Fissa Commercializzazione)", "dettaglio": "string", "importo": number},\n' +
@@ -5153,7 +5250,7 @@
   function resetInteractiveReportInputs(ex, mk) {
     var ovBox = document.getElementById('overrideBox');
     if (ovBox) ovBox.style.display = 'none';
-    ['ovHistVal', 'ovScen2Price', 'ovScen2Fixed', 'ovScen3Price', 'ovScen3Fixed', 'ovScen4Price', 'ovScen4Fixed', 'ovRefLabel', 'simUnitPrice', 'simFixedMonth'].forEach(function(id) {
+    ['ovHistVal', 'ovScen2Price', 'ovScen2Fixed', 'ovScen3Price', 'ovScen3Fixed', 'ovScen4Price', 'ovScen4Fixed', 'ovRefLabel', 'simUnitPrice', 'simFixedMonth', 'simBonusYear'].forEach(function(id) {
       var el = document.getElementById(id);
       if (el) el.value = '';
     });
@@ -5211,16 +5308,22 @@
     if (simPresetsBar) {
       var ml = OFFICIAL_REF.mercatoLibero;
       if (isGas) {
+        var gasVarPresetP = (ml.gasVarMin && ml.gasVarMin.spread != null && !isNaN(parseFlexibleNumber(ml.gasVarMin.spread)))
+          ? (getEffectiveVariableBase(true) + parseFlexibleNumber(ml.gasVarMin.spread))
+          : ml.gasVarMin.prezzoSmc;
         simPresetsBar.innerHTML =
           '<button type="button" class="sim-preset-btn" onclick="applySimulatorPreset(\'gas_vuln\')">🛡️ ARERA Vulnerabili (' + escapeHtml(OFFICIAL_REF.meseChiusoRif) + ': ' + formatNum(OFFICIAL_REF.gas.quotaConsumiVulnNov2026, 4) + ' €/Smc • ' + formatNum(OFFICIAL_REF.gas.qvdFissaVulnAnno / 12, 2) + ' €/mese)</button>' +
-          '<button type="button" class="sim-preset-btn" onclick="applySimulatorPreset(\'gas_var_min\')">📉 Miglior Variabile Mercato (' + formatNum(ml.gasVarMin.prezzoSmc, 4) + ' €/Smc • ' + formatNum(ml.gasVarMin.quotaFissaAnno / 12, 2) + ' €/mese)</button>' +
+          '<button type="button" class="sim-preset-btn" onclick="applySimulatorPreset(\'gas_var_min\')">📉 Miglior Variabile Mercato (' + formatNum(gasVarPresetP, 4) + ' €/Smc • ' + formatNum(ml.gasVarMin.quotaFissaAnno / 12, 2) + ' €/mese)</button>' +
           '<button type="button" class="sim-preset-btn" onclick="applySimulatorPreset(\'gas_fix_min\')">🔒 Miglior Fisso Mercato (' + formatNum(ml.gasFixMin.prezzoSmc, 4) + ' €/Smc • ' + formatNum(ml.gasFixMin.quotaFissaAnno / 12, 2) + ' €/mese)</button>' +
           '<button type="button" class="sim-preset-btn" onclick="applySimulatorPreset(\'gas_fix_low\')">🔒 Fisso Bassi Consumi (' + formatNum(ml.gasFixLowFixed.prezzoSmc, 4) + ' €/Smc • ' + formatNum(ml.gasFixLowFixed.quotaFissaAnno / 12, 2) + ' €/mese)</button>';
       } else {
+        var luceVarPresetP = (ml.luceVarMin && ml.luceVarMin.spread != null && !isNaN(parseFlexibleNumber(ml.luceVarMin.spread)))
+          ? (getEffectiveVariableBase(false) + parseFlexibleNumber(ml.luceVarMin.spread))
+          : ml.luceVarMin.prezzoNetto;
         simPresetsBar.innerHTML =
           '<button type="button" class="sim-preset-btn" onclick="applySimulatorPreset(\'luce_stg\')">⚡ ARERA STG (PUN ' + escapeHtml(OFFICIAL_REF.meseChiusoRif) + ' • ' + formatNum(OFFICIAL_REF.luce.stgGammaAnno / 12, 2) + ' €/mese)</button>' +
           '<button type="button" class="sim-preset-btn" onclick="applySimulatorPreset(\'luce_vuln\')">🛡️ ARERA Vulnerabili (PUN ' + formatNum(OFFICIAL_REF.luce.punNov2026Netto, 4) + ' €/kWh • ' + formatNum(OFFICIAL_REF.luce.pcvVulnAnno / 12, 2) + ' €/mese)</button>' +
-          '<button type="button" class="sim-preset-btn" onclick="applySimulatorPreset(\'luce_var_min\')">📉 Miglior Variabile Mercato (' + formatNum(ml.luceVarMin.prezzoNetto, 4) + ' €/kWh • ' + formatNum(ml.luceVarMin.quotaFissaAnno / 12, 2) + ' €/mese)</button>' +
+          '<button type="button" class="sim-preset-btn" onclick="applySimulatorPreset(\'luce_var_min\')">📉 Miglior Variabile Mercato (' + formatNum(luceVarPresetP, 4) + ' €/kWh • ' + formatNum(ml.luceVarMin.quotaFissaAnno / 12, 2) + ' €/mese)</button>' +
           '<button type="button" class="sim-preset-btn" onclick="applySimulatorPreset(\'luce_fix_min\')">🔒 Miglior Fisso Mercato (' + formatNum(ml.luceFixMin.prezzoNetto, 4) + ' €/kWh • ' + formatNum(ml.luceFixMin.quotaFissaAnno / 12, 2) + ' €/mese)</button>';
       }
     }
@@ -5239,40 +5342,60 @@
     var pEl = document.getElementById('simUnitPrice');
     var fEl = document.getElementById('simFixedMonth');
     var lEl = document.getElementById('simAddLosses');
+    var bEl = document.getElementById('simBonusYear');
     if (!pEl || !fEl) return;
     var ml = OFFICIAL_REF.mercatoLibero;
+    var setBonus = function(offer) {
+      if (!bEl) return;
+      var bn = offer ? (parseFlexibleNumber(offer.bonusAnno) || 0) : 0;
+      bEl.value = bn > 0 ? formatNum(bn, 2) : '';
+    };
 
     if (presetKey === 'gas_vuln') {
       pEl.value = formatNum(OFFICIAL_REF.gas.quotaConsumiVulnNov2026, 6);
       fEl.value = formatNum(OFFICIAL_REF.gas.qvdFissaVulnAnno / 12, 2);
+      setBonus(null);
       if (lEl) lEl.checked = false;
     } else if (presetKey === 'gas_var_min') {
-      pEl.value = formatNum(ml.gasVarMin.prezzoSmc, 4);
+      var gasVarP = (ml.gasVarMin && ml.gasVarMin.spread != null && !isNaN(parseFlexibleNumber(ml.gasVarMin.spread)))
+        ? (getEffectiveVariableBase(true) + parseFlexibleNumber(ml.gasVarMin.spread))
+        : ml.gasVarMin.prezzoSmc;
+      pEl.value = formatNum(gasVarP, 4);
       fEl.value = formatNum(ml.gasVarMin.quotaFissaAnno / 12, 2);
+      setBonus(ml.gasVarMin);
       if (lEl) lEl.checked = false;
     } else if (presetKey === 'gas_fix_min') {
       pEl.value = formatNum(ml.gasFixMin.prezzoSmc, 4);
       fEl.value = formatNum(ml.gasFixMin.quotaFissaAnno / 12, 2);
+      setBonus(ml.gasFixMin);
       if (lEl) lEl.checked = false;
     } else if (presetKey === 'gas_fix_low') {
       pEl.value = formatNum(ml.gasFixLowFixed.prezzoSmc, 4);
       fEl.value = formatNum(ml.gasFixLowFixed.quotaFissaAnno / 12, 2);
+      setBonus(ml.gasFixLowFixed);
       if (lEl) lEl.checked = false;
     } else if (presetKey === 'luce_stg') {
       pEl.value = formatNum(OFFICIAL_REF.luce.punNov2026Netto, 5);
       fEl.value = formatNum(OFFICIAL_REF.luce.stgGammaAnno / 12, 2);
+      setBonus(null);
       if (lEl) lEl.checked = true;
     } else if (presetKey === 'luce_vuln') {
       pEl.value = formatNum(OFFICIAL_REF.luce.punNov2026Netto, 5);
       fEl.value = formatNum(OFFICIAL_REF.luce.pcvVulnAnno / 12, 2);
+      setBonus(null);
       if (lEl) lEl.checked = true;
     } else if (presetKey === 'luce_var_min') {
-      pEl.value = formatNum(ml.luceVarMin.prezzoNetto, 5);
+      var luceVarP = (ml.luceVarMin && ml.luceVarMin.spread != null && !isNaN(parseFlexibleNumber(ml.luceVarMin.spread)))
+        ? (getEffectiveVariableBase(false) + parseFlexibleNumber(ml.luceVarMin.spread))
+        : ml.luceVarMin.prezzoNetto;
+      pEl.value = formatNum(luceVarP, 5);
       fEl.value = formatNum(ml.luceVarMin.quotaFissaAnno / 12, 2);
+      setBonus(ml.luceVarMin);
       if (lEl) lEl.checked = !ml.luceVarMin.includePerdite;
     } else if (presetKey === 'luce_fix_min') {
       pEl.value = formatNum(ml.luceFixMin.prezzoNetto, 4);
       fEl.value = formatNum(ml.luceFixMin.quotaFissaAnno / 12, 2);
+      setBonus(ml.luceFixMin);
       if (lEl) lEl.checked = !ml.luceFixMin.includePerdite;
     }
     window.runOfferSimulator();
@@ -5291,23 +5414,41 @@
     if (btn) btn.textContent = anyClosed ? '📁 Comprimi dettagli' : '📂 Apri dettagli';
   };
 
-  window.printFullReport = function() {
+  var _savedPrintDetailsStates = null;
+  window.addEventListener('beforeprint', function() {
     var accs = document.querySelectorAll('#reportContainer details.accordion-card:not(.no-print)');
-    var prevStates = [];
+    _savedPrintDetailsStates = [];
     for (var i = 0; i < accs.length; i++) {
-      prevStates.push(accs[i].open);
+      _savedPrintDetailsStates.push({ el: accs[i], open: accs[i].open });
       accs[i].open = true;
     }
+  });
+  window.addEventListener('afterprint', function() {
+    if (!_savedPrintDetailsStates) return;
+    for (var i = 0; i < _savedPrintDetailsStates.length; i++) {
+      _savedPrintDetailsStates[i].el.open = _savedPrintDetailsStates[i].open;
+    }
+    _savedPrintDetailsStates = null;
+  });
+
+  window.printFullReport = function() {
     window.print();
-    setTimeout(function() {
-      for (var j = 0; j < accs.length; j++) {
-        accs[j].open = prevStates[j];
-      }
-    }, 400);
   };
 
   // --- RENDERING REPORT ---
-  async function renderReport(record) {
+  var renderReportSeq = 0;
+  async function renderReport(record, maybeMarket) {
+    if (record && !record.extracted && (maybeMarket || record.fornitura || record.totale_pagare != null)) {
+      record = {
+        id: (currentReport && currentReport.id) || ('BP_TMP_' + Date.now()),
+        createdAt: (currentReport && currentReport.createdAt) || new Date().toISOString(),
+        extracted: record,
+        market: maybeMarket || (currentReport && currentReport.market) || {}
+      };
+    }
+    if (!record || typeof record !== 'object') return;
+    var myRenderSeq = ++renderReportSeq;
+
     record.extracted = normalizeExtractedData(record.extracted || {});
     record.market = normalizeScenariosMath(record.extracted, record.market || {});
     currentReport = record;
@@ -5381,12 +5522,16 @@
 
     var lineVar = '';
     if (!isNaN(billVarPrice) && billVarPrice > 0) {
-      var diffVarUnit = billVarPrice - areraVarRef;
+      var addedLossesForCompare = (!isGasV && ex.include_perdite_rete === false);
+      var billVarComparable = addedLossesForCompare ? (billVarPrice * 1.10) : billVarPrice;
+      var diffVarUnit = billVarComparable - areraVarRef;
       var pctVar = areraVarRef > 0 ? (diffVarUnit / areraVarRef * 100) : 0;
       var verdictVar = pctVar > 12 ? '🔴 caro' : (pctVar > 4 ? '🟡 leggermente sopra ARERA' : '✅ congruo vs ARERA');
+      var rifMeseLbl = escapeHtml(mk.mese_riferimento_proiezione || OFFICIAL_REF.meseChiusoRif || 'att.');
       lineVar = '<strong>• Prezzo a consumo (materia prima):</strong> ' +
-        formatNum(billVarPrice, 4) + ' €/' + escapeHtml(unit) +
-        ' vs ARERA ' + formatNum(areraVarRef, 4) + ' €/' + escapeHtml(unit) +
+        formatNum(billVarComparable, 4) + ' €/' + escapeHtml(unit) +
+        (addedLossesForCompare ? ' <small style="color:var(--muted);">(lordo perdite 10% su ' + formatNum(billVarPrice, 4) + ')</small>' : '') +
+        ' vs ARERA (' + rifMeseLbl + ') ' + formatNum(areraVarRef, 4) + ' €/' + escapeHtml(unit) +
         ' (' + (diffVarUnit >= 0 ? '+' : '') + formatNum(diffVarUnit, 4) + ' €/' + escapeHtml(unit) + ', ' +
         (pctVar >= 0 ? '+' : '') + formatNum(pctVar, 1) + '% → <strong>' + verdictVar + '</strong>).';
     } else {
@@ -5460,6 +5605,7 @@
     }).join('');
 
     await renderHistoryTrendBanner(record);
+    if (myRenderSeq !== renderReportSeq) return;
 
     // 2. I 3 Numeri Chiave essenziali (lettura immediata)
     var qFixMese = ex.quota_fissa_vendita_mensile;
@@ -5618,8 +5764,8 @@
         mk.spiegazione_congruita,
         (mk.scenari_annui && mk.scenari_annui[0] && mk.scenari_annui[0].dettaglio_tariffa) || ''
       ].join(' ').toLowerCase();
-      var looksFixed = /\b(prezzo\s+fisso|tariffa\s+fissa|bloccato|bloccata|fixa|fisso\s+\d+|fissa\s+\d+)\b/i.test(offerTextPool);
-      var looksVariable = /\b(variabil|indicizz|psv|pun|cmem|flex|dynamic|trend|tutela|vulnerabil|stg|placet\s+variabile|p\s+netto|netto\s+relax)\b/i.test(offerTextPool);
+      var looksFixed = /\b(?:prezzo\s+fisso|tariffa\s+fissa|bloccat[oa]|fixa|fisso\s+\d+|fissa\s+\d+)\b/i.test(offerTextPool);
+      var looksVariable = /\b(?:variabil\w*|indicizz\w*|psv|pun|cmem|flex|dynamic|trend|tutela|vulnerabil\w*|stg|placet\s+variabil\w*|p\s+netto|netto\s+relax)\b/i.test(offerTextPool);
       var isVariableOffer = looksVariable && !looksFixed;
 
       if (endDateObj && ageDays > 75 && isVariableOffer) {
@@ -5709,7 +5855,10 @@
       var subFormula = [];
       if (s.rete_netto != null && s.oneri_netto != null && s.imposte_netto != null) {
         if (!isNaN(pApp) && pApp > 0 && !isNaN(consUsed) && consUsed > 0) {
-          subFormula.push('Vendita ' + formatEur(s.materia_prima_netto) + ' (' + formatNum(consUsed, 0) + ' ' + unit + ' × ' + formatNum(pApp, 4) + ' €/' + unit + (!isNaN(fApp) ? ' + Canone ' + formatEur(fApp) : '') + ')');
+          var rateStr = s.dispacciamento_applicato
+            ? ('[' + formatNum(pApp, 4) + ' + disp. 0,0168] €/' + unit)
+            : (formatNum(pApp, 4) + ' €/' + unit);
+          subFormula.push('Vendita ' + formatEur(s.materia_prima_netto) + ' (' + formatNum(consUsed, 0) + ' ' + unit + ' × ' + rateStr + (!isNaN(fApp) ? ' + Canone ' + formatEur(fApp) : '') + ')');
         } else {
           subFormula.push('Vendita ' + formatEur(s.materia_prima_netto));
         }
@@ -5874,10 +6023,10 @@
     var rawFixedStr = (document.getElementById('simFixedMonth').value || '').trim();
     var fixedMonth = rawFixedStr === '' ? 0 : parseFlexibleNumber(rawFixedStr);
 
-    if (isNaN(unitPrice) || (consumoAnnuo > 0 && unitPrice <= 0) || unitPrice < 0 || isNaN(fixedMonth) || fixedMonth < -30 || fixedMonth > 250) {
+    if (isNaN(unitPrice) || (consumoAnnuo > 0 && unitPrice <= 0) || unitPrice < 0 || isNaN(fixedMonth) || fixedMonth < -100 || fixedMonth > 2500) {
       box.className = 'sim-result info';
       box.style.display = 'block';
-      box.textContent = 'Inserisci un prezzo unitario valido (es. 0,2489) e una quota fissa mensile compresa tra -30 e 250 €/mese (es. 10,00 oppure -6,13 per STG).';
+      box.textContent = 'Inserisci un prezzo unitario valido (es. 0,2489) e una quota fissa mensile compresa tra -100 e 2500 €/mese (es. 10,00 oppure -6,13 per STG).';
       return;
     }
 
@@ -5885,7 +6034,7 @@
     var effectiveUnitPrice = addLosses ? (unitPrice * 1.10) : unitPrice;
     var rawBonusStr = document.getElementById('simBonusYear') ? (document.getElementById('simBonusYear').value || '').trim() : '';
     var bonusYear = rawBonusStr === '' ? 0 : (parseFlexibleNumber(rawBonusStr) || 0);
-    if (bonusYear < 0 || bonusYear > 300) bonusYear = 0;
+    if (isNaN(bonusYear) || bonusYear < 0 || bonusYear > 5000) bonusYear = 0;
     var fixedAnnual = (fixedMonth * 12) - bonusYear;
 
     var nuovoTotale = 0;
@@ -5992,21 +6141,10 @@
       mk.indice_storico_valore = histValRaw;
     }
 
-    var scen1 = scenari[0];
-    var reteBase = parseFlexibleNumber(scen1.rete_oneri_accise_netto) || 0;
-    var imp1 = Math.max(0, (parseFlexibleNumber(scen1.materia_prima_netto) || 0) + reteBase);
-    var qFix1 = parseFlexibleNumber(scen1.quota_fissa_annua_applicata);
-    if (isNaN(qFix1)) qFix1 = (ex.quota_fissa_vendita_mensile || 0) * 12;
-    var iva1 = computeDeterministicIva(imp1, consumoAnnuo, ex, qFix1);
-    scen1.iva_stimata = Math.round(iva1 * 100) / 100;
-    scen1.totale_annuo_ivato = Math.round((imp1 + iva1) * 100) / 100;
-    scen1.differenza_vs_bolletta = 0;
-    var totScen1 = scen1.totale_annuo_ivato;
-
     var anyScenRecalculated = false;
 
-    function recalcScenario(scen, priceStr, fixedStr, labelPrefix, defaultFixed) {
-      if (!priceStr && !fixedStr) return;
+    function applyScenarioOverride(scen, priceStr, fixedStr, labelPrefix, defaultFixed) {
+      if (!scen || (!priceStr && !fixedStr)) return;
       var pVal = priceStr ? parseFlexibleNumber(priceStr) : parseFlexibleNumber(scen.prezzo_unitario_applicato);
       if (consumoAnnuo > 0 && (isNaN(pVal) || pVal <= 0)) {
         return;
@@ -6014,8 +6152,10 @@
       if (isNaN(pVal)) pVal = 0;
 
       var existingFix = parseFlexibleNumber(scen.quota_fissa_annua_applicata);
-      var fVal = fixedStr ? parseFlexibleNumber(fixedStr) : (!isNaN(existingFix) ? existingFix : defaultFixed);
-      if (isNaN(fVal)) fVal = defaultFixed;
+      var fVal = fixedStr
+        ? parseFlexibleNumber(fixedStr)
+        : (!isNaN(existingFix) ? existingFix : ((typeof defaultFixed === 'number' && !isNaN(defaultFixed)) ? defaultFixed : 0));
+      if (isNaN(fVal)) fVal = 0;
 
       // Se l'utente inserisce un nuovo prezzo spuntando addLosses applica *1.10;
       // se invece lascia vuoto priceStr (modificando solo la quota fissa), preserva eventuale prezzo_include_perdite === false
@@ -6024,22 +6164,11 @@
         : (isElectricitySupply(ex) && scen.prezzo_include_perdite === false ? 1.10 : 1.0);
 
       var effectivePrice = Math.round(pVal * mult * 1000000) / 1000000;
-      var matNetto = (consumoAnnuo * effectivePrice) + fVal;
-      var rete = parseFlexibleNumber(scen.rete_oneri_accise_netto);
-      if (isNaN(rete) || rete < 0 || (rete === 0 && reteBase > 0)) rete = reteBase;
-
-      var imponibile = Math.max(0, matNetto + rete);
-      var iva = computeDeterministicIva(imponibile, consumoAnnuo, ex, fVal);
-      var tot = imponibile + iva;
-
       scen.prezzo_unitario_applicato = effectivePrice;
       scen.prezzo_include_perdite = isElectricitySupply(ex) ? true : null;
+      if (isElectricitySupply(ex)) scen.dispacciamento_applicato = true;
       scen.quota_fissa_annua_applicata = fVal;
-      scen.materia_prima_netto = Math.round(matNetto * 100) / 100;
-      scen.rete_oneri_accise_netto = Math.round(rete * 100) / 100;
-      scen.iva_stimata = Math.round(iva * 100) / 100;
-      scen.totale_annuo_ivato = Math.round(tot * 100) / 100;
-      scen.differenza_vs_bolletta = Math.round((tot - totScen1) * 100) / 100;
+      scen.isManualOverride = true;
       scen.dettaglio_tariffa = labelPrefix + ': ' +
         (consumoAnnuo > 0 ? formatNum(effectivePrice, 4) + ' €/' + unit + (mult > 1 ? ' (incl. +10% perdite)' : '') + ' + ' : '') +
         'quota fissa ' + formatEur(fVal) + '/anno (ricalcolo manuale)';
@@ -6049,13 +6178,21 @@
     var defaultAreraFixed = isGasSupply(ex) ? OFFICIAL_REF.gas.qvdFissaVulnAnno : OFFICIAL_REF.luce.pcvVulnAnno;
     var defaultVarFixed = isGasSupply(ex) ? OFFICIAL_REF.mercatoLibero.gasVarMin.quotaFissaAnno : OFFICIAL_REF.mercatoLibero.luceVarMin.quotaFissaAnno;
     var defaultFixFixed = isGasSupply(ex) ? OFFICIAL_REF.mercatoLibero.gasFixMin.quotaFissaAnno : OFFICIAL_REF.mercatoLibero.luceFixMin.quotaFissaAnno;
-    recalcScenario(scenari[1], p2Raw, f2Raw, 'Rif. ARERA ' + (refLabel || 'aggiornato'), defaultAreraFixed);
-    recalcScenario(scenari[2], p3Raw, f3Raw, 'Miglior Variabile ' + (refLabel || 'aggiornato'), defaultVarFixed);
+    applyScenarioOverride(scenari[1], p2Raw, f2Raw, 'Rif. ARERA ' + (refLabel || 'aggiornato'), defaultAreraFixed);
+    applyScenarioOverride(scenari[2], p3Raw, f3Raw, 'Miglior Variabile ' + (refLabel || 'aggiornato'), defaultVarFixed);
     if (scenari[3]) {
-      recalcScenario(scenari[3], p4Raw, f4Raw, 'Miglior Fisso ' + (refLabel || 'aggiornato'), defaultFixFixed);
+      applyScenarioOverride(scenari[3], p4Raw, f4Raw, 'Miglior Fisso ' + (refLabel || 'aggiornato'), defaultFixFixed);
     }
 
-    // Riallinea il giudizio di congruità se il ricalcolo manuale cambia la convenienza rispetto agli altri scenari
+    if (refLabel) {
+      mk.mese_riferimento_proiezione = refLabel;
+    }
+
+    // Ricalcola l'intera scomposizione ARERA (Vendita + Rete + Oneri + Accise + IVA 10%/22%) PRIMA di aggiornare il verdetto e salvare in IndexedDB
+    currentReport.market = normalizeScenariosMath(ex, mk);
+    mk = currentReport.market;
+    scenari = mk.scenari_annui || [];
+
     if (anyScenRecalculated) {
       var minDiffNow = 0;
       for (var sc = 1; sc < scenari.length; sc++) {
@@ -6067,9 +6204,6 @@
       else mk.giudizio_congruita = 'In linea';
     }
 
-    if (refLabel) {
-      mk.mese_riferimento_proiezione = refLabel;
-    }
     currentReport.updatedAt = new Date().toISOString();
 
     await saveAnalysisToDB(currentReport);
@@ -6233,6 +6367,10 @@
   }
 
   window.openHistoryItem = async function(id) {
+    if (analysisInFlight) {
+      if (!confirm('È in corso un\'analisi. Vuoi annullarla e aprire questa bolletta dall\'archivio?')) return;
+      cancelActiveAnalysis();
+    }
     var list = await getAllFromDB();
     var found = list.find(function(x) { return String(x.id) === String(id); });
     if (found) {
@@ -6320,11 +6458,23 @@
         var rawRecords = Array.isArray(parsed)
           ? parsed
           : (parsed && Array.isArray(parsed.records) ? parsed.records : (parsed && parsed.extracted ? [parsed] : []));
+        var skippedUnsupported = 0;
         var validRecords = rawRecords.filter(function(r) {
-          return r && r.extracted && typeof r.extracted === 'object';
+          if (!r || !r.extracted || typeof r.extracted !== 'object' || Array.isArray(r.extracted)) return false;
+          if (!(isGasSupply(r.extracted) || isElectricitySupply(r.extracted))) {
+            skippedUnsupported++;
+            return false;
+          }
+          return true;
         });
-        if (!validRecords.length) throw new Error('Nessun record valido trovato nel file JSON.');
-        if (!confirm('Importare ' + validRecords.length + ' analisi nell\'archivio locale?')) return;
+        if (!validRecords.length) {
+          if (skippedUnsupported > 0) {
+            throw new Error('Il file contiene solo utenze non supportate (' + skippedUnsupported + '). Bollette Pro supporta esclusivamente Luce e Gas.');
+          }
+          throw new Error('Nessun record valido trovato nel file JSON.');
+        }
+        var skipNote = skippedUnsupported > 0 ? ('\n(Nota: ' + skippedUnsupported + ' record non Luce/Gas verranno ignorati.)') : '';
+        if (!confirm('Importare ' + validRecords.length + ' analisi nell\'archivio locale?' + skipNote)) return;
 
         var updatedCurrent = null;
         for (var i = 0; i < validRecords.length; i++) {
@@ -6385,6 +6535,7 @@
   var deferredInstallPrompt = null;
   var waitingWorker = null;
   var swRefreshing = false;
+  var userAcceptedSwUpdate = false;
 
   window.addEventListener('beforeinstallprompt', function(e) {
     e.preventDefault();
@@ -6422,6 +6573,7 @@
   };
 
   window.applyPwaUpdate = function() {
+    userAcceptedSwUpdate = true;
     if (waitingWorker) {
       waitingWorker.postMessage({ type: 'SKIP_WAITING' });
     } else {
@@ -6437,7 +6589,8 @@
   if (!isSecureOrigin || !('serviceWorker' in navigator)) return;
 
   navigator.serviceWorker.addEventListener('controllerchange', function() {
-    if (swRefreshing) return;
+    // Ricarica SOLO quando l'utente ha premuto "Aggiorna ora" (evita reload a sorpresa alla prima installazione con clients.claim())
+    if (!userAcceptedSwUpdate || swRefreshing) return;
     swRefreshing = true;
     window.location.reload();
   });
