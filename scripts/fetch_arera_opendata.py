@@ -214,8 +214,8 @@ def fetch_latest_forwards():
     return fw
 
 
-def download_arera_xml(kind, max_days_back=4):
-    """Scarica l'XML ufficiale Open Data ARERA più recente (kind: 'E' Luce, 'G' Gas)."""
+def download_arera_xml(kind, max_days_back=10):
+    """Scarica l'XML ufficiale Open Data ARERA più recente (kind: 'E' Luce, 'G' Gas), coprendo anche ponti/festività."""
     today = datetime.date.today()
     for delta in range(max_days_back):
         d = today - datetime.timedelta(days=delta)
@@ -323,6 +323,13 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
             piva = child_text(ident, "PIVA_UTENTE") if ident is not None else ""
             cod_offerta = child_text(ident, "COD_OFFERTA") if ident is not None else ""
             nome_offerta = child_text(det, "NOME_OFFERTA") or "Offerta"
+            descr_offerta = child_text(det, "DESCRIZIONE")
+            desc_all = (nome_offerta + " " + descr_offerta).lower()
+
+            # Escludi offerte riservate a convenzioni chiuse / dipendenti / forze armate non sottoscrivibili dal pubblico generale
+            if re.search(r"\b(convenzione\s+gdf|guardia\s+di\s+finanza|forze\s+armate|riservat[ao]\s+ai\s+dipendenti|collaboratori\d*|dipendenti\s+del\s+gruppo)\b", desc_all, re.I):
+                elem.clear()
+                continue
 
             contatti = next((c for c in det if local_name(c.tag) == "Contatti"), None)
             raw_url_off = child_text(contatti, "URL_OFFERTA") if contatti is not None else ""
@@ -341,15 +348,24 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
             fasce_code = child_text(tipo_prezzo_node, "TIPOLOGIA_FASCE") if tipo_prezzo_node is not None else ""
             fascia_label = "" if is_gas else ("Monoraria" if fasce_code == "01" else ("A fasce" if fasce_code else ""))
 
-            # Estrai riferimento indice per offerte variabili
-            rif_node = next((c for c in elem if local_name(c.tag) == "RiferimentoPrezzoEnergia"), None)
-            idx_code = child_text(rif_node, "IDX_PREZZO_ENERGIA") if rif_node is not None else ""
+            # Estrai riferimento indice per offerte variabili (nel tracciato SII il nodo padre può essere RiferimentiPrezzoEnergia o RiferimentoPrezzoEnergia)
+            idx_nodes = find_descendants(elem, "IDX_PREZZO_ENERGIA")
+            idx_code = (idx_nodes[0].text or "").strip() if (idx_nodes and idx_nodes[0].text) else ""
+            if is_var and idx_code:
+                # Accetta solo indici PUN (Luce: 01..05, 12, 13) e PSV/CMEM (Gas: 06..08, 14); scarta TTF/PFOR/MGP/99 non compatibili
+                allowed_luce_idx = {"01", "02", "03", "04", "05", "12", "13"}
+                allowed_gas_idx = {"06", "07", "08", "14"}
+                if (not is_gas and idx_code not in allowed_luce_idx) or (is_gas and idx_code not in allowed_gas_idx):
+                    elem.clear()
+                    continue
 
-            # Estrai componenti prezzo da ComponenteImpresa classificando per UNITA_MISURA (01=€/anno, 05=€/mese, 03=€/kWh, 04=€/Smc)
+            # Estrai componenti prezzo da ComponenteImpresa classificando per UNITA_MISURA (01=€/anno, 02=€/kW, 05=€/mese, 03=€/kWh, 04=€/Smc)
             fixed_annual = 0.0
             energy_bands = {}  # fascia -> list of prices
             energy_flat = []
             want_energy_um = "04" if is_gas else "03"
+            ref_cons = (1500.0 if is_biz else 800.0) if is_gas else (5000.0 if is_biz else 2000.0)
+            ref_kw = 6.0 if is_biz else 3.0
 
             for comp in find_descendants(elem, "ComponenteImpresa"):
                 intervalli = find_descendants(comp, "IntervalloPrezzi")
@@ -362,24 +378,56 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
                     p = parse_float(child_text(iv, "PREZZO"))
                     if p is None:
                         continue
+                    # Se l'intervallo ha scaglioni CONSUMO_DA / CONSUMO_A, pesa la quota effettiva sul consumo di riferimento
+                    c_da = parse_float(child_text(iv, "CONSUMO_DA"))
+                    c_a = parse_float(child_text(iv, "CONSUMO_A"))
+                    tier_weight = 1.0
+                    if c_da is not None or c_a is not None:
+                        lo = max(0.0, c_da or 0.0)
+                        hi = c_a if (c_a is not None and c_a > lo) else ref_cons
+                        if lo >= ref_cons:
+                            continue
+                        tier_weight = max(0.0, min(ref_cons, hi) - lo) / ref_cons
+                        if tier_weight <= 0:
+                            continue
+
+                    # Peso temporale se presente PeriodoValidita con DURATA < 12 mesi
+                    pv_node = next((c for c in iv if local_name(c.tag) == "PeriodoValidita"), None)
+                    dur_m = parse_float(child_text(pv_node, "DURATA")) if pv_node is not None else None
+                    time_weight = (min(12.0, dur_m) / 12.0) if (dur_m and 0 < dur_m < 12) else 1.0
+
                     um = child_text(iv, "UNITA_MISURA")  # 01=€/anno, 02=€/kW, 03=€/kWh, 04=€/Smc, 05=€/mese
                     if um == "01":
-                        comp_fixed.append(p)
+                        comp_fixed.append((p * time_weight, time_weight))
                     elif um == "05":
-                        comp_fixed.append(p * 12.0)
+                        comp_fixed.append((p * 12.0 * time_weight, time_weight))
+                    elif um == "02" and not is_gas:
+                        comp_fixed.append((p * ref_kw * time_weight, time_weight))
                     elif um == want_energy_um:
-                        fascia = child_text(iv, "FASCIA_COMPONENTE")  # 01=Mono, 02=F1, 03=F2, 04=F3, 05=F23
+                        fascia = child_text(iv, "FASCIA_COMPONENTE")  # 01=Mono, 02=F1, 03=F2, 04=F3, 05/06/07=F23
+                        if fascia in ("06", "07"):
+                            fascia = "05"
+                        w_tot = tier_weight * time_weight
                         if fascia in ("02", "03", "04", "05"):
-                            comp_bands.setdefault(fascia, []).append(p)
+                            comp_bands.setdefault(fascia, []).append((p, w_tot))
                         else:
-                            comp_flat.append(p)
+                            comp_flat.append((p, w_tot))
                 if comp_fixed:
-                    fixed_annual += sum(comp_fixed) / len(comp_fixed)
+                    # Se ci sono più periodi temporali distinti somma le quote pesate, altrimenti media
+                    w_sum = sum(w for _, w in comp_fixed)
+                    if len(comp_fixed) > 1 and w_sum <= 1.05:
+                        fixed_annual += sum(val for val, _ in comp_fixed)
+                    else:
+                        fixed_annual += sum(val for val, _ in comp_fixed) / len(comp_fixed)
                 if comp_bands:
-                    for f_k, vals in comp_bands.items():
-                        energy_bands.setdefault(f_k, []).append(sum(vals) / len(vals))
+                    for f_k, pairs in comp_bands.items():
+                        w_s = sum(w for _, w in pairs)
+                        val_f = (sum(p_v * w for p_v, w in pairs) / w_s) if w_s > 0 else (sum(p_v for p_v, _ in pairs) / len(pairs))
+                        energy_bands.setdefault(f_k, []).append(val_f)
                 elif comp_flat:
-                    energy_flat.append(sum(comp_flat) / len(comp_flat))
+                    w_s = sum(w for _, w in comp_flat)
+                    val_fl = (sum(p_v * w for p_v, w in comp_flat) / w_s) if w_s > 0 else (sum(p_v for p_v, _ in comp_flat) / len(comp_flat))
+                    energy_flat.append(val_fl)
 
             # Calcola prezzo unitario medio ponderato (profilo domestico ARERA: 39,5% F1, 27% F2, 33,5% F3)
             unit_sum = sum(energy_flat)
@@ -430,23 +478,39 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
                     final_unit = round(unit_sum, 5)
 
             # Controlla se i prezzi Luce nell'XML includono già perdite (nel tracciato ARERA PREZZO_BASE è di norma lordo perdite per fisso, netto per PUN)
-            # Verifica su descrizioni/note se esplicitato
-            desc_all = (nome_offerta + " " + child_text(det, "DESCRIZIONE")).lower()
             include_perdite = (not is_gas) and (not is_var)
 
-            # Sconto incondizionato primo anno (solo se non condizionato e in €/anno)
+            # Sconto automatico primo anno (art. 14-16 Reg. ARERA: solo sconti automatici maturati entro i primi 12 mesi, senza scaglioni minimi)
             bonus_anno = 0.0
             for sc in find_descendants(elem, "Sconto"):
                 cond_node = next((c for c in sc if local_name(c.tag) == "Condizione"), None)
                 cond_code = child_text(cond_node, "CONDIZIONE_APPLICAZIONE") if cond_node is not None else "99"
-                # 00 = sempre applicabile / 01 = attivazione web/SDD
-                if cond_code in ("00", "01"):
-                    ps = next((c for c in sc if local_name(c.tag) == "PrezziSconto"), None)
-                    if ps is not None:
-                        um = child_text(ps, "UNITA_MISURA")
-                        val_sc = parse_float(child_text(ps, "PREZZO"))
-                        if val_sc and val_sc > 0 and val_sc <= 180 and um in ("01", ""):
-                            bonus_anno += val_sc
+                # 00 = sempre applicabile / 01 = attivazione web/SDD; scarta sconti con prodotti/hardware extra nella descrizione
+                sc_desc = (child_text(sc, "NOME") + " " + child_text(sc, "DESCRIZIONE")).lower()
+                if cond_code not in ("00", "01") or re.search(r"\b(acquist|prodotto|kit|stay\s+tech|fotovolta|caldaia|climatizz)\b", sc_desc):
+                    continue
+                pv_sc = next((c for c in sc if local_name(c.tag) == "PeriodoValidita"), None)
+                mese_val = parse_float(child_text(pv_sc, "MESE_VALIDITA")) if pv_sc is not None else None
+                if mese_val and mese_val > 12:
+                    continue
+                dur_sc = parse_float(child_text(pv_sc, "DURATA")) if pv_sc is not None else None
+                for ps in find_children(sc, "PrezziSconto"):
+                    if parse_float(child_text(ps, "VALIDO_DA")) not in (None, 0.0):
+                        continue
+                    um = child_text(ps, "UNITA_MISURA")
+                    val_sc = parse_float(child_text(ps, "PREZZO"))
+                    if not val_sc or val_sc <= 0:
+                        continue
+                    if um in ("01", ""):
+                        # Se lo sconto totale è spalmato su >12 mesi (es. 24 o 36 mesi), accredita solo la quota dei primi 12 mesi
+                        first_yr = val_sc * (12.0 / dur_sc) if (dur_sc and dur_sc > 12) else val_sc
+                        if first_yr <= 180:
+                            bonus_anno += first_yr
+                    elif um == "05":
+                        months = min(12.0, dur_sc) if (dur_sc and dur_sc > 0) else 12.0
+                        first_yr = val_sc * months
+                        if first_yr <= 180:
+                            bonus_anno += first_yr
 
             # Costo indicativo per ordinamento (Domestico: 2000 kWh / 800 Smc; Impresa: 5000 kWh / 1500 Smc)
             if is_gas:
@@ -501,24 +565,40 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
             elem.clear()
 
     def dedup_and_top(lst, limit=25):
-        lst.sort(key=lambda x: x["_rank"])
+        if not lst:
+            return []
         seen_keys = set()
-        out = []
+        unique_items = []
+        lst.sort(key=lambda x: x["_rank"])
         for item in lst:
-            # Evita duplicati identici dello stesso fornitore con stesso prezzo e canone
+            # Distingue anche fascia (Monoraria vs A fasce) e bonusAnno per non perdere varianti reali
             k = (
                 item["fornitore"].lower(),
                 item.get("prezzoSmc", item.get("prezzoNetto")),
                 item["quotaFissaAnno"],
+                item.get("bonusAnno", 0.0),
+                item.get("fascia", ""),
             )
             if k in seen_keys:
                 continue
             seen_keys.add(k)
-            clean = {kk: vv for kk, vv in item.items() if kk != "_rank"}
-            out.append(clean)
-            if len(out) >= limit:
-                break
-        return out
+            unique_items.append(item)
+
+        # Prendi le migliori sul consumo medio + garantisci presenza delle top 3 a minor canone fisso (bassi consumi) e top 3 a minor prezzo unitario (alti consumi)
+        selected = list(unique_items[: max(1, limit - 6)])
+        selected_codes = {x["codice"] for x in selected}
+        by_low_fixed = sorted(unique_items, key=lambda x: (x["quotaFissaAnno"] - x.get("bonusAnno", 0.0), x["_rank"]))
+        by_low_unit = sorted(unique_items, key=lambda x: (x.get("prezzoSmc", x.get("prezzoNetto", 999.0)), x["_rank"]))
+        for extra_pool in (by_low_fixed[:4], by_low_unit[:4], unique_items):
+            for cand in extra_pool:
+                if len(selected) >= limit:
+                    break
+                if cand["codice"] not in selected_codes:
+                    selected.append(cand)
+                    selected_codes.add(cand["codice"])
+
+        selected.sort(key=lambda x: x["_rank"])
+        return [{kk: vv for kk, vv in item.items() if kk != "_rank"} for item in selected[:limit]]
 
     top_fix = dedup_and_top(fix_offers, 25)
     top_var = dedup_and_top(var_offers, 25)
@@ -548,9 +628,10 @@ def main():
     luce_fix, luce_var, luce_fix_biz, luce_var_biz = parse_xml_offers(e_bytes, "luce", vendors_map, indices)
     gas_fix, gas_var, gas_fix_biz, gas_var_biz = parse_xml_offers(g_bytes, "gas", vendors_map, indices)
 
+    now_utc = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     payload = {
         "schemaVersion": 5,
-        "updatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "updatedAt": now_utc,
         "sourceDate": max(e_date, g_date),
         "sources": {
             "luceXml": e_file,
@@ -568,6 +649,17 @@ def main():
         "gasFixBiz": gas_fix_biz,
         "gasVarBiz": gas_var_biz,
     }
+
+    # Evita modifiche fittizie solo per updatedAt se il contenuto reale (offerte + sourceDate + indici + forward) è identico
+    if OUT_JSON.exists():
+        try:
+            prev = json.loads(OUT_JSON.read_text(encoding="utf-8"))
+            prev_cmp = {k: v for k, v in prev.items() if k != "updatedAt"}
+            curr_cmp = {k: v for k, v in payload.items() if k != "updatedAt"}
+            if prev_cmp == curr_cmp and prev.get("updatedAt"):
+                payload["updatedAt"] = prev["updatedAt"]
+        except Exception:
+            pass
 
     json_str = json.dumps(payload, ensure_ascii=False, indent=2)
     OUT_JSON.write_text(json_str, encoding="utf-8")
