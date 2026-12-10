@@ -1844,6 +1844,11 @@
       ml.gasVarTop3 = payload.gasVar.slice(0, 3);
       ml.gasVarMin = payload.gasVar[0];
     }
+    // Offerte Altri Usi / Impresa (TIPO_CLIENTE = 02)
+    if (Array.isArray(payload.luceFixBiz) && payload.luceFixBiz.length) ml.luceFixBizPool = payload.luceFixBiz;
+    if (Array.isArray(payload.luceVarBiz) && payload.luceVarBiz.length) ml.luceVarBizPool = payload.luceVarBiz;
+    if (Array.isArray(payload.gasFixBiz) && payload.gasFixBiz.length) ml.gasFixBizPool = payload.gasFixBiz;
+    if (Array.isArray(payload.gasVarBiz) && payload.gasVarBiz.length) ml.gasVarBizPool = payload.gasVarBiz;
     cur.mercatoLibero = ml;
     OFFICIAL_REF = enforceVariableIndexFloor(cur);
     return true;
@@ -3704,12 +3709,17 @@
     var reteBase = parseFlexibleNumber(scen1.rete_oneri_accise_netto) || 0;
     var totAttuale = parseFlexibleNumber(scen1.totale_annuo_ivato) || 0;
 
+    var isNonDom = isNonDomesticSupply(ex);
     if (titleEl) {
-      titleEl.textContent = '🏆 Le 3 migliori offerte ' + supplyTitle + ' per i tuoi consumi (📍 ' + activeZone + ')';
+      titleEl.textContent = (isNonDom ? '🏢 Le 3 migliori offerte ' : '🏆 Le 3 migliori offerte ') + supplyTitle + (isNonDom ? ' Altri Usi / Impresa' : '') + ' per i tuoi consumi (📍 ' + activeZone + ')';
     }
 
-    var varKey = isGas ? (Array.isArray(ml.gasVarPool) && ml.gasVarPool.length ? 'gasVarPool' : 'gasVarTop3') : (Array.isArray(ml.luceVarPool) && ml.luceVarPool.length ? 'luceVarPool' : 'luceVarTop3');
-    var fixKey = isGas ? (Array.isArray(ml.gasFixPool) && ml.gasFixPool.length ? 'gasFixPool' : 'gasFixTop3') : (Array.isArray(ml.luceFixPool) && ml.luceFixPool.length ? 'luceFixPool' : 'luceFixTop3');
+    var varKey = isNonDom
+      ? (isGas ? (Array.isArray(ml.gasVarBizPool) && ml.gasVarBizPool.length ? 'gasVarBizPool' : 'gasVarTop3') : (Array.isArray(ml.luceVarBizPool) && ml.luceVarBizPool.length ? 'luceVarBizPool' : 'luceVarTop3'))
+      : (isGas ? (Array.isArray(ml.gasVarPool) && ml.gasVarPool.length ? 'gasVarPool' : 'gasVarTop3') : (Array.isArray(ml.luceVarPool) && ml.luceVarPool.length ? 'luceVarPool' : 'luceVarTop3'));
+    var fixKey = isNonDom
+      ? (isGas ? (Array.isArray(ml.gasFixBizPool) && ml.gasFixBizPool.length ? 'gasFixBizPool' : 'gasFixTop3') : (Array.isArray(ml.luceFixBizPool) && ml.luceFixBizPool.length ? 'luceFixBizPool' : 'luceFixTop3'))
+      : (isGas ? (Array.isArray(ml.gasFixPool) && ml.gasFixPool.length ? 'gasFixPool' : 'gasFixTop3') : (Array.isArray(ml.luceFixPool) && ml.luceFixPool.length ? 'luceFixPool' : 'luceFixTop3'));
 
     function buildColumnHtml(colTitle, listKey) {
       var list = Array.isArray(ml[listKey]) ? ml[listKey] : [];
@@ -3787,7 +3797,7 @@
     }
 
     var openDataBadge = OFFICIAL_REF.isAreraOpenData
-      ? '<div style="display:inline-flex; align-items:center; gap:6px; background:var(--ok-bg); color:var(--ok); font-size:0.76rem; font-weight:700; padding:4px 10px; border-radius:999px; margin-bottom:10px;">✔ Open Data Ufficiale ARERA del ' + escapeHtml(formatDateIt(OFFICIAL_REF.verificatoIl)) + ' — solo offerte reali (operatori registrati)</div>'
+      ? '<div style="display:inline-flex; align-items:center; gap:6px; background:var(--ok-bg); color:var(--ok); font-size:0.76rem; font-weight:700; padding:4px 10px; border-radius:999px; margin-bottom:10px;">✔ Open Data Ufficiale ARERA del ' + escapeHtml(formatDateIt(OFFICIAL_REF.verificatoIl)) + (isNonDom ? ' — 🏢 Offerte Altri Usi / Impresa (IVA 22%)' : ' — solo offerte reali (operatori registrati)') + '</div>'
       : '';
 
     var idxName = isGas ? 'PSV' : 'PUN';
@@ -4289,12 +4299,22 @@
     var oneriVarHigh = cHigh * reUg3Unit + ug2High;
     var oneriTot = oneriFissa + oneriVarLow + oneriVarHigh;
 
-    // 4. Imposte (Accisa usi civili + Addizionale regionale a scaglioni)
-    var sud = isSudGasZone();
-    var accRates = sud ? [0.038, 0.135, 0.120, 0.150] : [0.044, 0.175, 0.170, 0.186];
-    var addRates = [0.022, 0.030987, 0.030987, 0.030987];
-    var imposteLow = s1 * (accRates[0] + addRates[0]) + s2 * (accRates[1] + addRates[1]);
-    var imposteHigh = s3 * (accRates[2] + addRates[2]) + (s4 + s5) * (accRates[3] + addRates[3]);
+    // 4. Imposte (Accisa usi civili o uso industriale/artigianale + Addizionale regionale)
+    var usoGasStr = String(((ex && ex.parametri_tecnici && ex.parametri_tecnici.uso_gas) || '') + ' ' + ((ex && ex.tipologia_cliente) || '')).toLowerCase();
+    var isIndustrialGas = isNonDomesticSupply(ex) && /\b(industrial|artigianal|produttiv|manifattur)\b/i.test(usoGasStr);
+    var imposteLow = 0;
+    var imposteHigh = 0;
+    if (isIndustrialGas) {
+      // Accisa agevolata usi industriali/artigianali (0,012498 €/Smc, senza addizionale regionale)
+      imposteLow = cLow * 0.012498;
+      imposteHigh = cHigh * 0.012498;
+    } else {
+      var sud = isSudGasZone();
+      var accRates = sud ? [0.038, 0.135, 0.120, 0.150] : [0.044, 0.175, 0.170, 0.186];
+      var addRates = [0.022, 0.030987, 0.030987, 0.030987];
+      imposteLow = s1 * (accRates[0] + addRates[0]) + s2 * (accRates[1] + addRates[1]);
+      imposteHigh = s3 * (accRates[2] + addRates[2]) + (s4 + s5) * (accRates[3] + addRates[3]);
+    }
     var imposteTot = imposteLow + imposteHigh;
 
     var spesaNettoImposte = venditaTot + reteTot + oneriTot;
@@ -4370,15 +4390,15 @@
     // 1. Vendita di energia elettrica
     var venditaTot = qFix + c * (p + dispUnit);
 
-    // 2. Tariffa per l'uso della rete elettrica (ARERA 2026)
-    var reteFissa = 23.04;
-    var retePotenza = kw * (23.52 + 0.1988);
-    var reteEnergia = c * (0.011900 + 0.002760 + 0.000070);
+    // 2. Tariffa per l'uso della rete elettrica (ARERA 2026: Domestico vs BTA Altri Usi)
+    var reteFissa = nonDom ? 27.12 : 23.04;
+    var retePotenza = kw * (nonDom ? 26.85 : (23.52 + 0.1988));
+    var reteEnergia = c * (nonDom ? 0.012400 : (0.011900 + 0.002760 + 0.000070));
     var reteTot = reteFissa + retePotenza + reteEnergia;
 
-    // 3. Oneri generali di sistema (ASOS + ARIM)
-    var oneriFissa = nonRes ? 90.71 : 0;
-    var oneriTot = oneriFissa + c * (0.031515 + 0.001638);
+    // 3. Oneri generali di sistema (ASOS + ARIM: Domestico vs BTA Altri Usi)
+    var oneriFissa = nonDom ? (24.50 + kw * 21.60) : (nonRes ? 90.71 : 0);
+    var oneriTot = oneriFissa + c * (nonDom ? 0.035200 : (0.031515 + 0.001638));
 
     // 4. Imposte (Accisa energia elettrica D.Lgs. 504/1995)
     var imposteTot = 0;
@@ -4525,14 +4545,15 @@
     var isGas = isGasSupply(ex);
 
     var rawScen = Array.isArray(mk.scenari_annui) ? mk.scenari_annui.slice(0, 4) : [];
-    // Popola Scenario 3 (Miglior Variabile) e Scenario 4 (Miglior Fisso) con le migliori offerte reali da Open Data ARERA
+    // Popola Scenario 3 (Miglior Variabile) e Scenario 4 (Miglior Fisso) con le migliori offerte reali da Open Data ARERA (Domestico o Impresa/Altri Usi)
     var ml = OFFICIAL_REF.mercatoLibero || {};
-    var varPool = isGas
-      ? ((Array.isArray(ml.gasVarPool) && ml.gasVarPool.length) ? ml.gasVarPool : (ml.gasVarTop3 || []))
-      : ((Array.isArray(ml.luceVarPool) && ml.luceVarPool.length) ? ml.luceVarPool : (ml.luceVarTop3 || []));
-    var fixPool = isGas
-      ? ((Array.isArray(ml.gasFixPool) && ml.gasFixPool.length) ? ml.gasFixPool : (ml.gasFixTop3 || []))
-      : ((Array.isArray(ml.luceFixPool) && ml.luceFixPool.length) ? ml.luceFixPool : (ml.luceFixTop3 || []));
+    var isNonDomScen = isNonDomesticSupply(ex);
+    var varPool = isNonDomScen
+      ? (isGas ? ((Array.isArray(ml.gasVarBizPool) && ml.gasVarBizPool.length) ? ml.gasVarBizPool : (ml.gasVarTop3 || [])) : ((Array.isArray(ml.luceVarBizPool) && ml.luceVarBizPool.length) ? ml.luceVarBizPool : (ml.luceVarTop3 || [])))
+      : (isGas ? ((Array.isArray(ml.gasVarPool) && ml.gasVarPool.length) ? ml.gasVarPool : (ml.gasVarTop3 || [])) : ((Array.isArray(ml.luceVarPool) && ml.luceVarPool.length) ? ml.luceVarPool : (ml.luceVarTop3 || [])));
+    var fixPool = isNonDomScen
+      ? (isGas ? ((Array.isArray(ml.gasFixBizPool) && ml.gasFixBizPool.length) ? ml.gasFixBizPool : (ml.gasFixTop3 || [])) : ((Array.isArray(ml.luceFixBizPool) && ml.luceFixBizPool.length) ? ml.luceFixBizPool : (ml.luceFixTop3 || [])))
+      : (isGas ? ((Array.isArray(ml.gasFixPool) && ml.gasFixPool.length) ? ml.gasFixPool : (ml.gasFixTop3 || [])) : ((Array.isArray(ml.luceFixPool) && ml.luceFixPool.length) ? ml.luceFixPool : (ml.luceFixTop3 || [])));
 
     if (varPool.length > 0 && consumoAnnuo !== null && consumoAnnuo >= 0) {
       var bestVarOffer = varPool[0];
