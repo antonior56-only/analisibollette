@@ -1259,6 +1259,29 @@
         <button type="button" id="btnResetRefUpload" class="btn btn-outline btn-sm" style="display:none;" onclick="resetOfficialRefToDefault()">↩️ Ripristina Default</button>
       </div>
       <div id="uploadRefStatus" style="display:none; font-size:0.79rem; margin-top:8px; padding:7px 9px; border-radius:8px;"></div>
+      <details style="margin-top:10px; border:1px solid var(--border); border-radius:8px; padding:8px 10px; background:var(--card);">
+        <summary style="cursor:pointer; font-size:0.80rem; font-weight:700; color:var(--primary);">📈 Quote Forward ARERA (4 trimestri — per tariffe variabili)</summary>
+        <p style="font-size:0.74rem; color:var(--muted); margin:6px 0 8px;">Valori forward trimestrali usati dal Portale Offerte (art. 17 Reg. ARERA). Aggiornati automaticamente da <code>arera_offers.json</code> o modificabili qui a mano:</p>
+        <div style="font-size:0.74rem; font-weight:700; margin-bottom:4px;">⚡ Luce F0 (€/kWh netto perdite) — <span id="fwLuceAvgLabel" style="color:var(--primary);"></span></div>
+        <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:8px;">
+          <div><label id="fwLbl0" style="font-size:0.68rem; color:var(--muted);">Q4-2026</label><input type="text" inputmode="decimal" id="fwLuce0" style="padding:4px 6px; font-size:0.78rem;"></div>
+          <div><label id="fwLbl1" style="font-size:0.68rem; color:var(--muted);">Q1-2027</label><input type="text" inputmode="decimal" id="fwLuce1" style="padding:4px 6px; font-size:0.78rem;"></div>
+          <div><label id="fwLbl2" style="font-size:0.68rem; color:var(--muted);">Q2-2027</label><input type="text" inputmode="decimal" id="fwLuce2" style="padding:4px 6px; font-size:0.78rem;"></div>
+          <div><label id="fwLbl3" style="font-size:0.68rem; color:var(--muted);">Q3-2027</label><input type="text" inputmode="decimal" id="fwLuce3" style="padding:4px 6px; font-size:0.78rem;"></div>
+        </div>
+        <div style="font-size:0.74rem; font-weight:700; margin-bottom:4px;">🔥 Gas PSV (€/Smc, pesi stag. 35/40/15/10%) — <span id="fwGasAvgLabel" style="color:var(--primary);"></span></div>
+        <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:8px;">
+          <div><input type="text" inputmode="decimal" id="fwGas0" style="padding:4px 6px; font-size:0.78rem;"></div>
+          <div><input type="text" inputmode="decimal" id="fwGas1" style="padding:4px 6px; font-size:0.78rem;"></div>
+          <div><input type="text" inputmode="decimal" id="fwGas2" style="padding:4px 6px; font-size:0.78rem;"></div>
+          <div><input type="text" inputmode="decimal" id="fwGas3" style="padding:4px 6px; font-size:0.78rem;"></div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <button type="button" class="btn btn-primary btn-sm" style="padding:4px 10px; font-size:0.75rem;" onclick="saveUserForwards()">💾 Salva Forward</button>
+          <button type="button" class="btn btn-outline btn-sm" style="padding:4px 10px; font-size:0.75rem;" onclick="resetUserForwards()">↩️ Default ARERA</button>
+          <span id="fwSaveMsg" style="font-size:0.74rem; color:var(--ok); font-weight:700;"></span>
+        </div>
+      </details>
     </div>
 
     <!-- 2. Privacy: Termini personali da oscurare -->
@@ -1376,6 +1399,16 @@
   var STORAGE_KEY_TERMS = 'bollette_pro_personal_terms';
   var STORAGE_KEY_MARKET_REF = 'bollette_pro_official_ref_v2';
   var STORAGE_KEY_LOCATION = 'bollette_pro_user_location';
+  var STORAGE_KEY_FORWARDS = 'bollette_pro_arera_forwards_v1';
+  var STORAGE_KEY_VAR_MODE = 'bollette_pro_var_mode_v1';
+  var DEFAULT_ARERA_FORWARDS = {
+    labels: ['Q4-2026', 'Q1-2027', 'Q2-2027', 'Q3-2027'],
+    luce: [0.200830, 0.145790, 0.160880, 0.230530],
+    gas: [0.927030, 0.747450, 0.704980, 0.931330],
+    luceWeights: [0.25, 0.25, 0.25, 0.25],
+    gasWeights: [0.35, 0.40, 0.15, 0.10],
+    updatedLabel: 'Snapshot Acquirente Unico (Nov. 2026)'
+  };
   var DB_NAME = 'BolletteProDB';
   var DB_VERSION = 1;
   var STORE_NAME = 'analyses';
@@ -1772,6 +1805,9 @@
     }
     if (idx.meseRif) cur.meseChiusoRif = idx.meseRif;
     if (payload.sourceDate) cur.verificatoIl = payload.sourceDate;
+    if (payload.forwards && Array.isArray(payload.forwards.luce) && payload.forwards.luce.length === 4 && Array.isArray(payload.forwards.gas) && payload.forwards.gas.length === 4) {
+      cur.forwards = payload.forwards;
+    }
     cur.isAreraOpenData = true;
     cur.isLiveUpdated = true;
     cur.areraSources = payload.sources || {};
@@ -1890,6 +1926,119 @@
     if (currentReport && currentReport.extracted && currentReport.market) {
       renderTop3PersonalizedCard(currentReport.extracted, currentReport.market);
       renderOfficialRefBox(currentReport.extracted);
+    }
+  };
+
+  function getActiveForwards() {
+    var base = (OFFICIAL_REF && OFFICIAL_REF.forwards && Array.isArray(OFFICIAL_REF.forwards.luce))
+      ? OFFICIAL_REF.forwards
+      : DEFAULT_ARERA_FORWARDS;
+    var raw = safeGetStorage(STORAGE_KEY_FORWARDS);
+    if (raw) {
+      try {
+        var u = JSON.parse(raw);
+        if (u && Array.isArray(u.luce) && u.luce.length === 4 && Array.isArray(u.gas) && u.gas.length === 4) {
+          return {
+            labels: base.labels || DEFAULT_ARERA_FORWARDS.labels,
+            luce: u.luce,
+            gas: u.gas,
+            luceWeights: base.luceWeights || DEFAULT_ARERA_FORWARDS.luceWeights,
+            gasWeights: base.gasWeights || DEFAULT_ARERA_FORWARDS.gasWeights,
+            updatedLabel: 'Personalizzati dall\'utente',
+            isCustom: true
+          };
+        }
+      } catch (e) {}
+    }
+    return base;
+  }
+
+  function getVariableCalcMode() {
+    var m = safeGetStorage(STORAGE_KEY_VAR_MODE);
+    return (m === 'spot' || m === 'forward') ? m : 'forward';
+  }
+
+  function getEffectiveVariableBase(isGas) {
+    if (getVariableCalcMode() === 'spot') {
+      return isGas ? OFFICIAL_REF.gas.cmemmNov2026 : OFFICIAL_REF.luce.punNov2026Netto;
+    }
+    var fw = getActiveForwards();
+    var arr = isGas ? fw.gas : fw.luce;
+    var w = isGas ? (fw.gasWeights || [0.35, 0.40, 0.15, 0.10]) : (fw.luceWeights || [0.25, 0.25, 0.25, 0.25]);
+    var sum = 0, wSum = 0;
+    for (var i = 0; i < 4; i++) {
+      var v = parseFlexibleNumber(arr[i]);
+      if (!isNaN(v) && v > 0) {
+        sum += v * (w[i] || 0.25);
+        wSum += (w[i] || 0.25);
+      }
+    }
+    if (wSum > 0) return Math.round((sum / wSum) * 1000000) / 1000000;
+    return isGas ? OFFICIAL_REF.gas.cmemmNov2026 : OFFICIAL_REF.luce.punNov2026Netto;
+  }
+
+  window.setVariableCalcMode = function(mode) {
+    var clean = (mode === 'spot') ? 'spot' : 'forward';
+    safeSetStorage(STORAGE_KEY_VAR_MODE, clean);
+    if (currentReport && currentReport.extracted && currentReport.market) {
+      normalizeScenariosMath(currentReport.extracted, currentReport.market);
+      renderReport(currentReport.extracted, currentReport.market);
+    }
+  };
+
+  function populateForwardsSettingsUI() {
+    var fw = getActiveForwards();
+    var lbls = fw.labels || DEFAULT_ARERA_FORWARDS.labels;
+    for (var i = 0; i < 4; i++) {
+      var lEl = document.getElementById('fwLbl' + i);
+      var eEl = document.getElementById('fwLuce' + i);
+      var gEl = document.getElementById('fwGas' + i);
+      if (lEl) lEl.textContent = lbls[i] || ('Q' + (i + 1));
+      if (eEl) eEl.value = formatNum(fw.luce[i], 4);
+      if (gEl) gEl.value = formatNum(fw.gas[i], 4);
+    }
+    var lAvg = document.getElementById('fwLuceAvgLabel');
+    var gAvg = document.getElementById('fwGasAvgLabel');
+    var prevMode = safeGetStorage(STORAGE_KEY_VAR_MODE);
+    safeSetStorage(STORAGE_KEY_VAR_MODE, 'forward');
+    if (lAvg) lAvg.textContent = 'Media: ' + formatNum(getEffectiveVariableBase(false), 4) + ' €/kWh';
+    if (gAvg) gAvg.textContent = 'Media pond.: ' + formatNum(getEffectiveVariableBase(true), 4) + ' €/Smc';
+    if (prevMode) safeSetStorage(STORAGE_KEY_VAR_MODE, prevMode);
+    else safeRemoveStorage(STORAGE_KEY_VAR_MODE);
+    var msg = document.getElementById('fwSaveMsg');
+    if (msg) msg.textContent = fw.isCustom ? '(personalizzati)' : '';
+  }
+
+  window.saveUserForwards = function() {
+    var luce = [], gas = [];
+    for (var i = 0; i < 4; i++) {
+      var lv = parseFlexibleNumber(document.getElementById('fwLuce' + i).value);
+      var gv = parseFlexibleNumber(document.getElementById('fwGas' + i).value);
+      if (isNaN(lv) || lv < 0.03 || lv > 1.0 || isNaN(gv) || gv < 0.15 || gv > 3.0) {
+        alert('Inserisci valori numerici validi per tutti i 4 trimestri (Luce 0,03–1,00 €/kWh; Gas 0,15–3,00 €/Smc).');
+        return;
+      }
+      luce.push(Math.round(lv * 1000000) / 1000000);
+      gas.push(Math.round(gv * 1000000) / 1000000);
+    }
+    safeSetStorage(STORAGE_KEY_FORWARDS, JSON.stringify({ luce: luce, gas: gas }));
+    populateForwardsSettingsUI();
+    var msg = document.getElementById('fwSaveMsg');
+    if (msg) msg.textContent = '✔ Salvati!';
+    if (currentReport && currentReport.extracted && currentReport.market) {
+      normalizeScenariosMath(currentReport.extracted, currentReport.market);
+      renderReport(currentReport.extracted, currentReport.market);
+    }
+  };
+
+  window.resetUserForwards = function() {
+    safeRemoveStorage(STORAGE_KEY_FORWARDS);
+    populateForwardsSettingsUI();
+    var msg = document.getElementById('fwSaveMsg');
+    if (msg) msg.textContent = '↩️ Ripristinati';
+    if (currentReport && currentReport.extracted && currentReport.market) {
+      normalizeScenariosMath(currentReport.extracted, currentReport.market);
+      renderReport(currentReport.extracted, currentReport.market);
     }
   };
 
@@ -2355,6 +2504,7 @@
     if (locEl) locEl.value = safeGetStorage(STORAGE_KEY_LOCATION) || '';
     var termsEl = document.getElementById('settingsPersonalTerms');
     if (termsEl) termsEl.value = safeGetStorage(STORAGE_KEY_TERMS) || '';
+    populateForwardsSettingsUI();
     document.getElementById('apiTestResult').style.display = 'none';
     document.getElementById('apiModal').classList.add('open');
   };
@@ -3520,7 +3670,10 @@
   };
 
   function computeOfferAnnualEstimate(offer, isGas, consumoAnnuo, reteBase, ex) {
-    var rawP = isGas ? parseFlexibleNumber(offer.prezzoSmc) : parseFlexibleNumber(offer.prezzoNetto);
+    var isVarOffer = offer && offer.spread != null && !isNaN(parseFlexibleNumber(offer.spread));
+    var rawP = isVarOffer
+      ? (getEffectiveVariableBase(isGas) + parseFlexibleNumber(offer.spread))
+      : (isGas ? parseFlexibleNumber(offer.prezzoSmc) : parseFlexibleNumber(offer.prezzoNetto));
     var qFix = parseFlexibleNumber(offer.quotaFissaAnno) || 0;
     var bonus = parseFlexibleNumber(offer.bonusAnno) || 0;
     if (isNaN(rawP)) rawP = 0;
@@ -3528,7 +3681,7 @@
     if (isGas) {
       return computeAreraGasBreakdown(consumoAnnuo, rawP, effectiveFixed, ex).totale_annuo_ivato;
     }
-    var mult = !offer.includePerdite ? 1.10 : 1.0;
+    var mult = (isVarOffer || !offer.includePerdite) ? 1.10 : 1.0;
     return computeAreraLuceBreakdown(consumoAnnuo, rawP * mult, effectiveFixed, ex, true).totale_annuo_ivato;
   }
 
@@ -3601,8 +3754,12 @@
           ? '<div style="font-size:0.70rem; color:var(--muted); margin-top:2px; word-break:break-all;">' + escapeHtml(metaLine.join(' • ')) + offerLinkHtml + '</div>'
           : '';
         var priceFootTxt = '';
-        if (o.spread != null && !isNaN(o.spread)) {
-          priceFootTxt = (isGas ? 'CMEM,m + spread ' : '(PUN + spread ') + formatNum(o.spread, 4) + (isGas ? ' = ' : ') × 1,10 • base ') + formatNum(p, 4) + ' ' + unit + ' + ' + formatEur(o.quotaFissaAnno) + '/anno';
+        if (o.spread != null && !isNaN(parseFlexibleNumber(o.spread))) {
+          var spNum = parseFlexibleNumber(o.spread);
+          var dynBase = getEffectiveVariableBase(isGas);
+          var dynSum = dynBase + spNum;
+          var baseTag = getVariableCalcMode() === 'forward' ? 'Forward' : (isGas ? 'CMEM,m' : 'PUN');
+          priceFootTxt = (isGas ? baseTag + ' ' + formatNum(dynBase, 4) + ' + α ' + formatNum(spNum, 4) + ' = ' + formatNum(dynSum, 4) : '(' + baseTag + ' ' + formatNum(dynBase, 4) + ' + α ' + formatNum(spNum, 4) + ') × 1,10') + ' ' + unit + ' + ' + formatEur(o.quotaFissaAnno) + '/anno';
         } else {
           priceFootTxt = formatNum(p, 4) + ' ' + unit + ' + ' + formatEur(o.quotaFissaAnno) + '/anno';
         }
@@ -3630,23 +3787,35 @@
       ? '<div style="display:inline-flex; align-items:center; gap:6px; background:var(--ok-bg); color:var(--ok); font-size:0.76rem; font-weight:700; padding:4px 10px; border-radius:999px; margin-bottom:10px;">✔ Open Data Ufficiale ARERA del ' + escapeHtml(formatDateIt(OFFICIAL_REF.verificatoIl)) + ' — solo offerte reali (operatori registrati)</div>'
       : '';
 
-    var idxName = isGas ? 'CMEM,m / PSV' : 'PUN';
-    var idxValStr = isGas ? formatNum(OFFICIAL_REF.gas.cmemmNov2026, 4) : formatNum(OFFICIAL_REF.luce.punNov2026Netto, 4);
-    var formulaNote = isGas
-      ? 'CMEM,m + α (spread)'
-      : '(PUN + α) × 1,10 perdite + CDISPd';
+    var idxName = isGas ? 'PSV' : 'PUN';
+    var varMode = getVariableCalcMode();
+    var effBaseStr = formatNum(getEffectiveVariableBase(isGas), 4);
+    var fwObj = getActiveForwards();
+    var modeToggleHtml =
+      '<div class="no-print" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:8px;">' +
+        '<span style="font-size:0.72rem; color:var(--muted); font-weight:700;">Base Variabile:</span>' +
+        '<button type="button" class="btn btn-sm ' + (varMode === 'forward' ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 8px; font-size:0.71rem;" onclick="setVariableCalcMode(\'forward\')">📈 Forward ARERA (4 trim.)</button>' +
+        '<button type="button" class="btn btn-sm ' + (varMode === 'spot' ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 8px; font-size:0.71rem;" onclick="setVariableCalcMode(\'spot\')">📅 Indice reale (' + escapeHtml(OFFICIAL_REF.meseChiusoRif || 'Nov. 2026') + ')</button>' +
+      '</div>';
     var varColHtml = buildColumnHtml('📉 Top 3 Prezzo Variabile (' + idxName + ')', varKey);
+    var formulaNote = isGas
+      ? 'PSV + α (spread)'
+      : '(PUN + α) × 1,10 perdite + CDISPd';
+    var baseExplain = varMode === 'forward'
+      ? 'Forward 4 trimestri ARERA (' + escapeHtml((fwObj.labels || []).join(' / ')) + ' • media ' + effBaseStr + ' ' + unit + ' — modificabile in ⚙️ Impostazioni)'
+      : 'ultimo indice reale chiuso (' + escapeHtml(OFFICIAL_REF.meseChiusoRif || 'Nov. 2026') + ': ' + effBaseStr + ' ' + unit + ')';
 
     container.innerHTML =
       openDataBadge +
+      modeToggleHtml +
       '<div class="top3-cols">' +
         buildColumnHtml('🔒 Top 3 Prezzo Fisso (Open Data ARERA)', fixKey) +
         varColHtml +
       '</div>' +
       '<div style="font-size:0.74rem; color:var(--muted); margin-top:8px; line-height:1.45;">' +
         'Calcolato con formula ufficiale ARERA sul tuo consumo (' + (hasConsumo ? formatNum(consumoAnnuo, 0) + ' ' + (ex.unita || '') : 'N/D') + '): ' +
-        '<strong>Variabile = ' + formulaNote + '</strong> sull\'ultimo indice reale chiuso (' + escapeHtml(OFFICIAL_REF.meseChiusoRif || 'Nov. 2026') + ': <strong>' + idxValStr + ' ' + unit + '</strong>). ' +
-        'Sul <a href="https://www.ilportaleofferte.it" target="_blank" rel="noopener noreferrer">Portale Offerte ARERA ↗</a> le stime variabili possono differire perché usano una curva previsionale a 12 mesi.' +
+        '<strong>Variabile = ' + formulaNote + '</strong> su <strong>' + baseExplain + '</strong>. ' +
+        'Verifica sempre sul <a href="https://www.ilportaleofferte.it" target="_blank" rel="noopener noreferrer">Portale Offerte ARERA ↗</a>.' +
       '</div>';
   }
 
@@ -4371,11 +4540,14 @@
       });
       if (bestVarOffer) {
         var effVarQuota = (parseFlexibleNumber(bestVarOffer.quotaFissaAnno) || 0) - (parseFlexibleNumber(bestVarOffer.bonusAnno) > 0 ? parseFlexibleNumber(bestVarOffer.bonusAnno) : 0);
+        var dynVarP = (bestVarOffer.spread != null && !isNaN(parseFlexibleNumber(bestVarOffer.spread)))
+          ? (getEffectiveVariableBase(isGas) + parseFlexibleNumber(bestVarOffer.spread))
+          : (isGas ? bestVarOffer.prezzoSmc : bestVarOffer.prezzoNetto);
         rawScen[2] = {
           nome: '3. Migliore Tariffa Variabile (Open Data ARERA)',
           dettaglio_tariffa: bestVarOffer.nome + (bestVarOffer.codice ? ' • Cod. ' + bestVarOffer.codice : '') + (bestVarOffer.bonusAnno > 0 ? ' • Bonus 1° anno -' + formatEur(bestVarOffer.bonusAnno) : ''),
-          prezzo_unitario_applicato: isGas ? bestVarOffer.prezzoSmc : bestVarOffer.prezzoNetto,
-          prezzo_include_perdite: isGas ? null : Boolean(bestVarOffer.includePerdite),
+          prezzo_unitario_applicato: dynVarP,
+          prezzo_include_perdite: isGas ? null : false,
           quota_fissa_annua_applicata: effVarQuota,
           rete_oneri_accise_netto: 0
         };
