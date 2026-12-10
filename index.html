@@ -3580,8 +3580,16 @@
             diffHtml = '<span style="font-size:0.75rem;color:var(--muted);">In linea</span>';
           }
         }
+        var fasciaBadgeHtml = '';
+        if (!isGas && o.fascia) {
+          var isMono = /mono/i.test(o.fascia);
+          fasciaBadgeHtml = ' <span style="display:inline-block; font-size:0.68rem; font-weight:700; padding:1px 7px; border-radius:999px; vertical-align:middle; margin-left:4px; ' +
+            (isMono
+              ? 'background:var(--primary-bg); color:var(--primary);'
+              : 'background:var(--warn-bg); color:var(--warn);') +
+            '">' + (isMono ? '⚡ Monoraria' : '⏱️ A fasce') + '</span>';
+        }
         var metaLine = [];
-        if (o.fascia) metaLine.push(o.fascia);
         if (o.codice) metaLine.push('Cod. ' + o.codice);
         if (o.scadenza) metaLine.push('Scad. ' + o.scadenza);
         if (o.bonusAnno > 0) metaLine.push('🎁 Bonus 1° anno -' + formatEur(o.bonusAnno));
@@ -3594,7 +3602,7 @@
           : '';
         return '<div class="top3-card' + (isWinner ? ' winner' : '') + '">' +
           '<div class="top3-card-head">' +
-            '<div><strong>#' + (rankIdx + 1) + ' ' + escapeHtml(o.nome) + '</strong>' + metaHtml + '</div>' +
+            '<div><strong>#' + (rankIdx + 1) + ' ' + escapeHtml(o.nome) + '</strong>' + fasciaBadgeHtml + metaHtml + '</div>' +
             '<div class="top3-card-cost">' +
               (item.estTot !== null ? '<strong>' + formatEur(item.estTot) + '/anno</strong>' : '') +
               diffHtml +
