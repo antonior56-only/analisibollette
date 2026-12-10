@@ -242,8 +242,9 @@ def clean_vendor_name(raw_name):
 
 def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
     """
-    Parsa tutte le offerte domestiche attive dall'XML Open Data ARERA.
-    Gestisce correttamente sia Prezzo Fisso (01) sia Prezzo Variabile (02) con TUTTI i codici indice.
+    Parsa tutte le offerte attive dall'XML Open Data ARERA per:
+    - Domestico (TIPO_CLIENTE == '01'): Fisso e Variabile
+    - Altri Usi / Impresa (TIPO_CLIENTE == '02'): Fisso e Variabile
     """
     today = datetime.date.today()
     is_gas = commodity == "gas"
@@ -251,6 +252,8 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
 
     fix_offers = []
     var_offers = []
+    fix_biz_offers = []
+    var_biz_offers = []
     total_seen = 0
     skipped_inactive = 0
 
@@ -269,11 +272,12 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
                 elem.clear()
                 continue
 
-            # Solo clienti Domestici (01)
+            # Domestico (01) oppure Altri Usi / Impresa (02)
             tipo_cliente = child_text(det, "TIPO_CLIENTE")
-            if tipo_cliente != "01":
+            if tipo_cliente not in ("01", "02"):
                 elem.clear()
                 continue
+            is_biz = tipo_cliente == "02"
 
             # Solo offerte singole (escludi offerte dual-fuel obbligatorie)
             offerta_singola = child_text(det, "OFFERTA_SINGOLA").upper()
@@ -393,7 +397,8 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
                     unit_sum += sum(band_means) / len(band_means)
 
             # Verifica plausibilità prezzi
-            if fixed_annual < -100 or fixed_annual > 360:
+            max_fix = 600 if is_biz else 360
+            if fixed_annual < -100 or fixed_annual > max_fix:
                 elem.clear()
                 continue
 
@@ -443,12 +448,14 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
                         if val_sc and val_sc > 0 and val_sc <= 180 and um in ("01", ""):
                             bonus_anno += val_sc
 
-            # Costo indicativo per ordinamento (consumo tipo: 2000 kWh / 800 Smc)
+            # Costo indicativo per ordinamento (Domestico: 2000 kWh / 800 Smc; Impresa: 5000 kWh / 1500 Smc)
             if is_gas:
-                rank_cost = 800.0 * final_unit + fixed_annual - bonus_anno
+                ref_c = 1500.0 if is_biz else 800.0
+                rank_cost = ref_c * final_unit + fixed_annual - bonus_anno
             else:
+                ref_c = 5000.0 if is_biz else 2000.0
                 p_lordo = final_unit if include_perdite else final_unit * 1.10
-                rank_cost = 2000.0 * p_lordo + fixed_annual - bonus_anno
+                rank_cost = ref_c * p_lordo + fixed_annual - bonus_anno
 
             rec = {
                 "nome": f"{fornitore} — {nome_offerta}",
@@ -480,10 +487,16 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
                 else:
                     rec["nota"] = f"Cod. {cod_offerta} • Fisso {final_unit:.4f} €/kWh • scad. {rec['scadenza']}"
 
-            if is_var:
-                var_offers.append(rec)
+            if is_biz:
+                if is_var:
+                    var_biz_offers.append(rec)
+                else:
+                    fix_biz_offers.append(rec)
             else:
-                fix_offers.append(rec)
+                if is_var:
+                    var_offers.append(rec)
+                else:
+                    fix_offers.append(rec)
         finally:
             elem.clear()
 
@@ -509,11 +522,14 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
 
     top_fix = dedup_and_top(fix_offers, 25)
     top_var = dedup_and_top(var_offers, 25)
+    top_fix_biz = dedup_and_top(fix_biz_offers, 15)
+    top_var_biz = dedup_and_top(var_biz_offers, 15)
     print(
         f"[{commodity.upper()}] Viste {total_seen} offerte (scadute: {skipped_inactive}) -> "
-        f"attive nazionali: {len(fix_offers)} fisse, {len(var_offers)} variabili -> salvate top {len(top_fix)}+{len(top_var)}"
+        f"Domestico: {len(fix_offers)} fis/{len(var_offers)} var (top {len(top_fix)}+{len(top_var)}) | "
+        f"Impresa/AltriUsi: {len(fix_biz_offers)} fis/{len(var_biz_offers)} var (top {len(top_fix_biz)}+{len(top_var_biz)})"
     )
-    return top_fix, top_var
+    return top_fix, top_var, top_fix_biz, top_var_biz
 
 
 def main():
@@ -529,11 +545,11 @@ def main():
     e_bytes, e_date, e_file = download_arera_xml("E")
     g_bytes, g_date, g_file = download_arera_xml("G")
 
-    luce_fix, luce_var = parse_xml_offers(e_bytes, "luce", vendors_map, indices)
-    gas_fix, gas_var = parse_xml_offers(g_bytes, "gas", vendors_map, indices)
+    luce_fix, luce_var, luce_fix_biz, luce_var_biz = parse_xml_offers(e_bytes, "luce", vendors_map, indices)
+    gas_fix, gas_var, gas_fix_biz, gas_var_biz = parse_xml_offers(g_bytes, "gas", vendors_map, indices)
 
     payload = {
-        "schemaVersion": 4,
+        "schemaVersion": 5,
         "updatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "sourceDate": max(e_date, g_date),
         "sources": {
@@ -547,6 +563,10 @@ def main():
         "luceVar": luce_var,
         "gasFix": gas_fix,
         "gasVar": gas_var,
+        "luceFixBiz": luce_fix_biz,
+        "luceVarBiz": luce_var_biz,
+        "gasFixBiz": gas_fix_biz,
+        "gasVarBiz": gas_var_biz,
     }
 
     json_str = json.dumps(payload, ensure_ascii=False, indent=2)
