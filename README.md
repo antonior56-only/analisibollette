@@ -1,30 +1,16 @@
 # ⚡ Bollette Pro — Analisi Bollette Luce & Gas + Open Data ARERA
 
-Web app gratuita per analizzare le bollette di **Energia Elettrica** e **Gas Naturale**, verificare la congruità dei prezzi e confrontare la spesa annua reale con **solo le offerte realmente attive oggi sul Portale Offerte ARERA** (aggiornate automaticamente ogni mattina via GitHub Actions).
+Web app gratuita per analizzare le bollette di **Energia Elettrica (Luce)** e **Gas Naturale**, verificare la congruità di prezzo unitario e canone fisso e confrontare la spesa annua reale con le migliori offerte ufficiali degli **Open Data ARERA** (sia **Prezzo Fisso** sia **Prezzo Variabile** con calcolo Forward 4 trimestri).
+
+- 🌐 **Apri l'app online:** https://antonior56-only.github.io/analisibollette/
+- 📖 **Scarica / leggi il Manuale Utente PDF:** [Manuale_Bollette_Pro.pdf](https://antonior56-only.github.io/analisibollette/Manuale_Bollette_Pro.pdf)
 
 ---
 
-## 🚀 Come pubblicarla su GitHub Pages (gratis, 5 minuti)
+## 👥 Come iniziare (per nuovi utilizzatori)
 
-1. **Crea un nuovo repository su GitHub** (es. `bollette-pro`, pubblico) e carica tutti i file di questa cartella:
-   - `index.html`
-   - `arera_offers.json` e `arera_offers.js`
-   - `scripts/fetch_arera_opendata.py` e `scripts/vendors.json`
-   - `.github/workflows/update-arera.yml`
-2. **Attiva GitHub Pages:**
-   - Vai in **Settings → Pages**
-   - In *Build and deployment → Source* scegli **Deploy from a branch**
-   - Seleziona il branch **`main`** e la cartella **`/ (root)`**, poi clicca **Save**.
-   - Dopo ~1 minuto il tuo sito sarà attivo su `https://<tuo-username>.github.io/bollette-pro/`.
-3. **Verifica i permessi di aggiornamento automatico:**
-   - Vai in **Settings → Actions → General → Workflow permissions**
-   - Seleziona **Read and write permissions** e clicca **Save**.
-   - Da quel momento, ogni mattina alle **07:30**, GitHub scaricherà in automatico gli Open Data XML ufficiali di ARERA (`PO_Offerte_E_MLIBERO` e `PO_Offerte_G_MLIBERO`) aggiornando `arera_offers.json` e `arera_offers.js`. Puoi anche avviarlo manualmente dalla scheda **Actions → Aggiorna Offerte ARERA → Run workflow**.
+1. Apri **https://antonior56-only.github.io/analisibollette/** da PC, Mac, Android o iPhone — **zero installazioni**.
+2. Clicca su **⚙️ Impostazioni** e inserisci la tua **API Key gratuita di Google Gemini** (ottenibile in 1 minuto su [Google AI Studio](https://aistudio.google.com/apikey)) e il tuo **Comune/CAP**.
+3. Carica il PDF o la foto della tua bolletta Luce o Gas: i dati sensibili vengono oscurati **in locale** prima dell'invio.
 
----
-
-## 👥 Cosa devono fare i tuoi amici per usarla
-
-1. **Aprire il link** (`https://<tuo-username>.github.io/bollette-pro/`) da PC, Mac, Android o iPhone — **zero installazioni, zero file `.bat`**.
-2. Cliccare su **⚙️ Impostazioni** e inserire la propria **API Key gratuita di Google Gemini** (ottenibile in 1 minuto su [Google AI Studio](https://aistudio.google.com/apikey)) — resta salvata solo nel browser dell'utente.
-3. Caricare il PDF o la foto della propria bolletta Luce o Gas: i dati sensibili vengono oscurati in locale prima dell'invio e le offerte proposte sono **esclusivamente quelle reali di ARERA** con **codice offerta ufficiale** e **data di scadenza**.
+Per la guida completa illustrata passo-passo (impostazioni, privacy, grafico 12 mesi, Top 3 Fisso/Variabile, Forward ARERA, Simulatore e FAQ), apri **[Manuale_Bollette_Pro.pdf](https://antonior56-only.github.io/analisibollette/Manuale_Bollette_Pro.pdf)** (accessibile anche dal pulsante **📖 Manuale** in alto a destra nell'app).
