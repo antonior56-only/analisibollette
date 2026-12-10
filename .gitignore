@@ -1,0 +1,7 @@
+# Segreti e stato locale di sincronizzazione (MAI pubblicare su GitHub)
+scripts/.github_token
+scripts/.last_sync_date
+scripts/sync_arera.log
+__pycache__/
+*.pyc
+.DS_Store
