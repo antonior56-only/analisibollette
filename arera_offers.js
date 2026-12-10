@@ -1,6 +1,6 @@
 window.ARERA_OPEN_DATA = {
-  "schemaVersion": 3,
-  "updatedAt": "2026-12-10T13:13:29Z",
+  "schemaVersion": 4,
+  "updatedAt": "2026-12-10T15:11:19Z",
   "sourceDate": "2026-12-10",
   "sources": {
     "luceXml": "PO_Offerte_E_MLIBERO_20261210.xml",
@@ -12,6 +12,40 @@ window.ARERA_OPEN_DATA = {
     "psvCmem": 0.964319,
     "meseRif": "Novembre 2026",
     "meseIso": "2026-11"
+  },
+  "forwards": {
+    "labels": [
+      "Q4-2026",
+      "Q1-2027",
+      "Q2-2027",
+      "Q3-2027"
+    ],
+    "luce": [
+      0.20083,
+      0.14579,
+      0.16088,
+      0.23053
+    ],
+    "gas": [
+      0.92703,
+      0.74745,
+      0.70498,
+      0.93133
+    ],
+    "luceWeights": [
+      0.25,
+      0.25,
+      0.25,
+      0.25
+    ],
+    "gasWeights": [
+      0.35,
+      0.4,
+      0.15,
+      0.1
+    ],
+    "updatedLabel": "Snapshot Acquirente Unico (Nov. 2026)",
+    "source": "Acquirente Unico / Enjoy Energy"
   },
   "luceFix": [
     {
