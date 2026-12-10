@@ -21,16 +21,16 @@ window.ARERA_OPEN_DATA = {
       "Q3-2027"
     ],
     "luce": [
-      0.20083,
-      0.14579,
-      0.16088,
-      0.23053
+      0.210422,
+      0.152753,
+      0.168564,
+      0.241541
     ],
     "gas": [
-      0.92703,
-      0.74745,
-      0.70498,
-      0.93133
+      1.070291,
+      0.862959,
+      0.813926,
+      1.075256
     ],
     "luceWeights": [
       0.25,
@@ -44,8 +44,8 @@ window.ARERA_OPEN_DATA = {
       0.15,
       0.1
     ],
-    "updatedLabel": "Snapshot Acquirente Unico (Nov. 2026)",
-    "source": "Acquirente Unico / Enjoy Energy"
+    "updatedLabel": "Calibrato su Portale Offerte ARERA (Dic. 2026)",
+    "source": "Portale Offerte ARERA / Acquirente Unico"
   },
   "luceFix": [
     {
