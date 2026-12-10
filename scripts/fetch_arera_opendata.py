@@ -234,12 +234,13 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
                 elem.clear()
                 continue
 
-            # Solo offerte a Prezzo Fisso (01): il calcolo ARERA è preciso al centesimo senza curve previsionali
+            # Accetta sia Prezzo Fisso (01) sia Prezzo Variabile (02) con formula ufficiale ARERA:
+            # Luce Variabile: (PUN + spread) * 1.10; Gas Variabile: CMEM,m + spread
             tipo_offerta = child_text(det, "TIPO_OFFERTA")
-            if tipo_offerta != "01":
+            if tipo_offerta not in ("01", "02"):
                 elem.clear()
                 continue
-            is_var = False
+            is_var = tipo_offerta == "02"
 
             # Validità temporale attiva oggi
             d_start = parse_arera_date(child_text(val, "DATA_INIZIO")) if val is not None else None
@@ -474,11 +475,11 @@ def main():
     e_bytes, e_date, e_file = download_arera_xml("E")
     g_bytes, g_date, g_file = download_arera_xml("G")
 
-    luce_fix, _ = parse_xml_offers(e_bytes, "luce", vendors_map, indices)
-    gas_fix, _ = parse_xml_offers(g_bytes, "gas", vendors_map, indices)
+    luce_fix, luce_var = parse_xml_offers(e_bytes, "luce", vendors_map, indices)
+    gas_fix, gas_var = parse_xml_offers(g_bytes, "gas", vendors_map, indices)
 
     payload = {
-        "schemaVersion": 2,
+        "schemaVersion": 3,
         "updatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "sourceDate": max(e_date, g_date),
         "sources": {
@@ -488,7 +489,9 @@ def main():
         },
         "indices": indices,
         "luceFix": luce_fix,
+        "luceVar": luce_var,
         "gasFix": gas_fix,
+        "gasVar": gas_var,
     }
 
     json_str = json.dumps(payload, ensure_ascii=False, indent=2)
