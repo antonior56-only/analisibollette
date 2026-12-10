@@ -4,8 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#0f4c81">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bollette Pro">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<link rel="apple-touch-icon" href="./icon-192.png">
 <title>Bollette Pro — Analisi, Congruità ARERA & Proiezioni</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js" defer></script>
 <style>
@@ -835,6 +840,45 @@
     .card, .verdict-card, details.accordion-card { box-shadow: none; border: 1px solid #cbd5e1; break-inside: avoid; }
     table { min-width: 0 !important; font-size: 0.78rem; }
   }
+  .pwa-update-banner {
+    position: fixed;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 76px;
+    z-index: 1200;
+    width: min(94vw, 520px);
+    background: #0f4c81;
+    color: #ffffff;
+    border-radius: 12px;
+    padding: 11px 14px;
+    box-shadow: 0 10px 28px rgba(15, 76, 129, 0.35);
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 0.84rem;
+    border: 1px solid rgba(255,255,255,0.22);
+  }
+  .pwa-update-banner.show { display: flex; }
+  .pwa-update-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+  .pwa-update-btn {
+    background: #ffffff;
+    color: #0f4c81;
+    border: none;
+    border-radius: 8px;
+    padding: 6px 11px;
+    font-weight: 800;
+    font-size: 0.78rem;
+    cursor: pointer;
+  }
+  .pwa-update-close {
+    background: transparent;
+    color: rgba(255,255,255,0.85);
+    border: none;
+    font-size: 1rem;
+    cursor: pointer;
+    padding: 2px 6px;
+  }
 </style>
 <script src="./arera_offers.js"></script>
 </head>
@@ -849,6 +893,9 @@
     </div>
   </div>
   <div class="header-actions">
+    <button type="button" id="btnInstallPwa" class="icon-btn" style="display:none;" onclick="installPwaApp()" title="Installa Bollette Pro come app sul dispositivo">
+      <span>📲 Installa</span>
+    </button>
     <a href="./Manuale_Bollette_Pro.pdf" target="_blank" rel="noopener noreferrer" class="icon-btn" style="text-decoration:none;" title="Apri o scarica il Manuale Utente PDF">
       <span>📖 Manuale</span>
     </a>
@@ -6320,6 +6367,109 @@
     document.body.removeChild(a);
     setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
   }
+})();
+</script>
+<div id="pwaUpdateBanner" class="pwa-update-banner no-print" role="status" aria-live="polite">
+  <div>
+    <strong>🆕 Aggiornamento disponibile</strong>
+    <div id="pwaUpdateText" style="font-size:0.76rem; opacity:0.92;">È disponibile una nuova versione di Bollette Pro.</div>
+  </div>
+  <div class="pwa-update-actions">
+    <button type="button" class="pwa-update-btn" onclick="applyPwaUpdate()">🔄 Aggiorna ora</button>
+    <button type="button" class="pwa-update-close" onclick="dismissPwaUpdate()" aria-label="Chiudi">✕</button>
+  </div>
+</div>
+
+<script>
+(function initPwaLifecycle() {
+  var deferredInstallPrompt = null;
+  var waitingWorker = null;
+  var swRefreshing = false;
+
+  window.addEventListener('beforeinstallprompt', function(e) {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    var btn = document.getElementById('btnInstallPwa');
+    if (btn) btn.style.display = 'inline-flex';
+  });
+
+  window.addEventListener('appinstalled', function() {
+    deferredInstallPrompt = null;
+    var btn = document.getElementById('btnInstallPwa');
+    if (btn) btn.style.display = 'none';
+  });
+
+  window.installPwaApp = async function() {
+    if (!deferredInstallPrompt) return;
+    deferredInstallPrompt.prompt();
+    try { await deferredInstallPrompt.userChoice; } catch (e) {}
+    deferredInstallPrompt = null;
+    var btn = document.getElementById('btnInstallPwa');
+    if (btn) btn.style.display = 'none';
+  };
+
+  function showPwaUpdateBanner(worker, customMsg) {
+    if (worker) waitingWorker = worker;
+    var el = document.getElementById('pwaUpdateBanner');
+    var txt = document.getElementById('pwaUpdateText');
+    if (txt && customMsg) txt.textContent = customMsg;
+    if (el) el.classList.add('show');
+  }
+
+  window.dismissPwaUpdate = function() {
+    var el = document.getElementById('pwaUpdateBanner');
+    if (el) el.classList.remove('show');
+  };
+
+  window.applyPwaUpdate = function() {
+    if (waitingWorker) {
+      waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+    } else {
+      window.location.reload();
+    }
+  };
+
+  var isSecureOrigin = window.location && (
+    window.location.protocol === 'https:' ||
+    window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1'
+  );
+  if (!isSecureOrigin || !('serviceWorker' in navigator)) return;
+
+  navigator.serviceWorker.addEventListener('controllerchange', function() {
+    if (swRefreshing) return;
+    swRefreshing = true;
+    window.location.reload();
+  });
+
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function(reg) {
+      if (reg.waiting && navigator.serviceWorker.controller) {
+        showPwaUpdateBanner(reg.waiting);
+      }
+      reg.addEventListener('updatefound', function() {
+        var newWorker = reg.installing;
+        if (!newWorker) return;
+        newWorker.addEventListener('statechange', function() {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            showPwaUpdateBanner(newWorker);
+          }
+        });
+      });
+
+      // Controlla aggiornamenti quando l'utente torna sull'app e ogni 60 minuti
+      document.addEventListener('visibilitychange', function() {
+        if (document.visibilityState === 'visible') {
+          reg.update().catch(function() {});
+        }
+      });
+      setInterval(function() {
+        reg.update().catch(function() {});
+      }, 60 * 60 * 1000);
+    }).catch(function(err) {
+      console.warn('Registrazione PWA Service Worker non riuscita:', err);
+    });
+  });
 })();
 </script>
 </body>
