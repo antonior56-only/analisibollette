@@ -66,6 +66,19 @@ DEFAULT_INDICES = {
     "meseIso": "2026-11",
 }
 
+# Quote Forward 4 trimestri Acquirente Unico / Portale Offerte (art. 17 Regolamento ARERA)
+DEFAULT_FORWARDS = {
+    "labels": ["Q4-2026", "Q1-2027", "Q2-2027", "Q3-2027"],
+    "luce": [0.200830, 0.145790, 0.160880, 0.230530],   # €/kWh netto perdite (media ~0,1845)
+    "gas": [0.927030, 0.747450, 0.704980, 0.931330],    # €/Smc PSV forward (media ~0,8277; stagionale ~0,8224)
+    "luceWeights": [0.25, 0.25, 0.25, 0.25],
+    "gasWeights": [0.35, 0.40, 0.15, 0.10],             # profilo stagionale riscaldamento domestico
+    "updatedLabel": "Snapshot Acquirente Unico (Nov. 2026)",
+    "source": "Acquirente Unico / Enjoy Energy",
+}
+
+ENJOY_FORWARD_URL = "https://www.enjoyenergy.it/guide/guida-luce-gas/guida-indici-energetici-italia/"
+
 CSV_INDICES_URL = (
     "https://www.ilportaleofferte.it/portaleOfferte/resources/cms/documents/"
     "5d6f1085b4d5f20821af55764e647671.csv"
@@ -159,6 +172,46 @@ def fetch_latest_indices():
     except Exception as exc:
         print(f"[WARN] CSV indici ARERA non leggibile ({exc}), uso indici ufficiali {idx['meseRif']}.")
     return idx
+
+
+def fetch_latest_forwards():
+    """
+    Tenta di aggiornare automaticamente i 4 forward trimestrali Acquirente Unico dalla pagina pubblica
+    Enjoy Energy; se la struttura cambia o non è raggiungibile, usa DEFAULT_FORWARDS.
+    """
+    fw = json.loads(json.dumps(DEFAULT_FORWARDS))
+    try:
+        html = http_get_bytes(ENJOY_FORWARD_URL, timeout=15).decode("utf-8", errors="ignore")
+        # Cerca 4 righe tipo Q4-2026 / Q1-2027 ... con valori F0 luce (0,08..0,45) e PSV gas (0,30..1,80)
+        rows = re.findall(
+            r"(Q[1-4][-/\s]?202[6-9])[^0-9]{1,80}(\d[.,]\d{4,6}).{1,260}?(\d[.,]\d{4,6})",
+            re.sub(r"<[^>]+>", " ", html),
+            re.I | re.S,
+        )
+        parsed = []
+        seen_q = set()
+        for q_lbl, v1_s, v2_s in rows:
+            q_norm = re.sub(r"[\s/]+", "-", q_lbl.upper())
+            if q_norm in seen_q:
+                continue
+            v1 = parse_float(v1_s)
+            v2 = parse_float(v2_s)
+            if v1 and v2 and (0.07 <= v1 <= 0.45) and (0.25 <= v2 <= 1.80):
+                seen_q.add(q_norm)
+                parsed.append((q_norm, round(v1, 6), round(v2, 6)))
+            if len(parsed) == 4:
+                break
+        if len(parsed) == 4:
+            fw["labels"] = [x[0] for x in parsed]
+            fw["luce"] = [x[1] for x in parsed]
+            fw["gas"] = [x[2] for x in parsed]
+            fw["updatedLabel"] = f"Auto-aggiornato ({datetime.date.today().strftime('%d/%m/%Y')})"
+            print(f"[OK] Forward 4 trimestri letti da Enjoy Energy: {fw['labels']} Luce={fw['luce']} Gas={fw['gas']}")
+        else:
+            print(f"[INFO] Tabella forward non riconosciuta automaticamente ({len(parsed)}/4), uso default {fw['labels']}.")
+    except Exception as exc:
+        print(f"[INFO] Lettura automatica forward saltata ({exc}), uso default {fw['labels']}.")
+    return fw
 
 
 def download_arera_xml(kind, max_days_back=4):
@@ -324,7 +377,7 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
                 elif comp_flat:
                     energy_flat.append(sum(comp_flat) / len(comp_flat))
 
-            # Calcola prezzo unitario medio ponderato (profilo domestico ARERA: 33% F1, 31% F2, 36% F3)
+            # Calcola prezzo unitario medio ponderato (profilo domestico ARERA: 39,5% F1, 27% F2, 33,5% F3)
             unit_sum = sum(energy_flat)
             if energy_bands:
                 f1 = sum(energy_bands.get("02", [])) if "02" in energy_bands else None
@@ -332,9 +385,9 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
                 f3 = sum(energy_bands.get("04", [])) if "04" in energy_bands else None
                 f23 = sum(energy_bands.get("05", [])) if "05" in energy_bands else None
                 if f1 is not None and f2 is not None and f3 is not None:
-                    unit_sum += 0.33 * f1 + 0.31 * f2 + 0.36 * f3
+                    unit_sum += 0.395 * f1 + 0.270 * f2 + 0.335 * f3
                 elif f1 is not None and f23 is not None:
-                    unit_sum += 0.33 * f1 + 0.67 * f23
+                    unit_sum += 0.395 * f1 + 0.605 * f23
                 else:
                     band_means = [sum(v) for v in energy_bands.values()]
                     unit_sum += sum(band_means) / len(band_means)
@@ -470,6 +523,7 @@ def main():
         print(f"[OK] Caricati {len(vendors_map)} fornitori da vendors.json")
 
     indices = fetch_latest_indices()
+    forwards = fetch_latest_forwards()
     print(f"[INFO] Indici attivi ({indices['meseRif']}): PUN={indices['punNetto']} €/kWh, PSV/CMEM={indices['psvCmem']} €/Smc")
 
     e_bytes, e_date, e_file = download_arera_xml("E")
@@ -479,7 +533,7 @@ def main():
     gas_fix, gas_var = parse_xml_offers(g_bytes, "gas", vendors_map, indices)
 
     payload = {
-        "schemaVersion": 3,
+        "schemaVersion": 4,
         "updatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "sourceDate": max(e_date, g_date),
         "sources": {
@@ -488,6 +542,7 @@ def main():
             "portalUrl": "https://www.ilportaleofferte.it",
         },
         "indices": indices,
+        "forwards": forwards,
         "luceFix": luce_fix,
         "luceVar": luce_var,
         "gasFix": gas_fix,
