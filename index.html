@@ -3600,6 +3600,12 @@
         var metaHtml = (metaLine.length || offerLinkHtml)
           ? '<div style="font-size:0.70rem; color:var(--muted); margin-top:2px; word-break:break-all;">' + escapeHtml(metaLine.join(' • ')) + offerLinkHtml + '</div>'
           : '';
+        var priceFootTxt = '';
+        if (o.spread != null && !isNaN(o.spread)) {
+          priceFootTxt = (isGas ? 'CMEM,m + spread ' : '(PUN + spread ') + formatNum(o.spread, 4) + (isGas ? ' = ' : ') × 1,10 • base ') + formatNum(p, 4) + ' ' + unit + ' + ' + formatEur(o.quotaFissaAnno) + '/anno';
+        } else {
+          priceFootTxt = formatNum(p, 4) + ' ' + unit + ' + ' + formatEur(o.quotaFissaAnno) + '/anno';
+        }
         return '<div class="top3-card' + (isWinner ? ' winner' : '') + '">' +
           '<div class="top3-card-head">' +
             '<div><strong>#' + (rankIdx + 1) + ' ' + escapeHtml(o.nome) + '</strong>' + fasciaBadgeHtml + metaHtml + '</div>' +
@@ -3609,7 +3615,7 @@
             '</div>' +
           '</div>' +
           '<div class="top3-card-foot">' +
-            '<span>' + formatNum(p, 4) + ' ' + unit + ' + ' + formatEur(o.quotaFissaAnno) + '/anno</span>' +
+            '<span>' + escapeHtml(priceFootTxt) + '</span>' +
           '</div>' +
         '</div>';
       }).join('');
@@ -3621,38 +3627,27 @@
     }
 
     var openDataBadge = OFFICIAL_REF.isAreraOpenData
-      ? '<div style="display:inline-flex; align-items:center; gap:6px; background:var(--ok-bg); color:var(--ok); font-size:0.76rem; font-weight:700; padding:4px 10px; border-radius:999px; margin-bottom:10px;">✔ Open Data Ufficiale ARERA del ' + escapeHtml(formatDateIt(OFFICIAL_REF.verificatoIl)) + ' — solo offerte reali a Prezzo Fisso</div>'
+      ? '<div style="display:inline-flex; align-items:center; gap:6px; background:var(--ok-bg); color:var(--ok); font-size:0.76rem; font-weight:700; padding:4px 10px; border-radius:999px; margin-bottom:10px;">✔ Open Data Ufficiale ARERA del ' + escapeHtml(formatDateIt(OFFICIAL_REF.verificatoIl)) + ' — solo offerte reali (operatori registrati)</div>'
       : '';
 
-    var idxName = isGas ? 'PSV / CMEM,m' : 'PUN';
+    var idxName = isGas ? 'CMEM,m / PSV' : 'PUN';
     var idxValStr = isGas ? formatNum(OFFICIAL_REF.gas.cmemmNov2026, 4) : formatNum(OFFICIAL_REF.luce.punNov2026Netto, 4);
-    var venditaBoxName = isGas ? 'Vendita di gas naturale' : 'Vendita di energia elettrica';
-    var varInfoBox =
-      '<div class="top3-col-box" style="display:flex; flex-direction:column; justify-content:space-between;">' +
-        '<div>' +
-          '<div class="top3-col-title"><span>📉 Tariffe Variabili (' + idxName + ') — Guida passo-passo da ARERA</span></div>' +
-          '<p style="font-size:0.76rem; color:var(--muted); line-height:1.4; margin-bottom:7px;">Sul Portale Offerte ARERA le tariffe variabili usano una stima previsionale interna: ecco come ricavare in 30 secondi i <strong>3 dati</strong> da inserire nel nostro Simulatore:</p>' +
-          '<ol style="margin:0 0 10px 16px; padding:0; font-size:0.76rem; color:var(--text); line-height:1.48;">' +
-            '<li style="margin-bottom:4px;">Apri il <strong>Portale Offerte ARERA</strong>, inserisci CAP e consumi, filtra per <em>Prezzo Variabile</em> e nella scheda dell\'offerta che ti interessa clicca <strong>«Vai al dettaglio»</strong>.</li>' +
-            '<li style="margin-bottom:4px;">Nella tabella viola a sinistra trova la sezione <strong>«' + venditaBoxName + '»</strong> e clicca sulle due freccette <strong>v</strong> per espandere <em>Quota fissa</em> e <em>Quota energia</em>.</li>' +
-            '<li style="margin-bottom:4px;"><strong>Prezzo unitario (' + unit + '):</strong> sotto <em>Quota energia (' + unit + ')</em> leggi lo <strong>Spread</strong> e sommalo all\'indice attuale (' + idxName + ' <strong>' + idxValStr + ' ' + unit + '</strong>)' + (isGas ? '.' : ' — ignora la riga CDISPd, già inclusa nel Simulatore.') + '</li>' +
-            '<li style="margin-bottom:4px;"><strong>Canone fisso (€/mese):</strong> sotto <em>Quota fissa (€/anno)</em> prendi l\'importo annuo e dividilo per <strong>12</strong> (es. <code>96 ÷ 12 = 8,00</code>).</li>' +
-            '<li><strong>Bonus 1° anno (€):</strong> guarda verso il fondo la riga <em>Sconti una-tantum soggetti a IVA</em> (o il bollino viola in basso a destra) e inserisci l\'importo positivo (es. <code>96</code>); metti <code>0</code> per vedere il costo dal 2° anno.</li>' +
-          '</ol>' +
-        '</div>' +
-        '<div style="display:flex; flex-wrap:wrap; gap:8px;">' +
-          '<a href="https://www.ilportaleofferte.it" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">🌐 Apri Portale Offerte ARERA ↗</a>' +
-          '<button type="button" class="btn btn-outline btn-sm no-print" onclick="(function(){var c=document.getElementById(\'repSimCard\');if(c){c.open=true;c.scrollIntoView({behavior:\'smooth\',block:\'center\'});}})()">🧮 Apri Simulatore</button>' +
-        '</div>' +
-      '</div>';
+    var formulaNote = isGas
+      ? 'CMEM,m + α (spread)'
+      : '(PUN + α) × 1,10 perdite + CDISPd';
+    var varColHtml = buildColumnHtml('📉 Top 3 Prezzo Variabile (' + idxName + ')', varKey);
 
     container.innerHTML =
       openDataBadge +
       '<div class="top3-cols">' +
         buildColumnHtml('🔒 Top 3 Prezzo Fisso (Open Data ARERA)', fixKey) +
-        varInfoBox +
+        varColHtml +
       '</div>' +
-      '<div style="font-size:0.75rem; color:var(--muted); margin-top:8px;">Prezzi Fissi calcolati al centesimo sul tuo consumo (' + (hasConsumo ? formatNum(consumoAnnuo, 0) + ' ' + (ex.unita || '') : 'N/D') + ') con le aliquote ufficiali ARERA (Vendita + Rete + Oneri + Imposte + IVA).</div>';
+      '<div style="font-size:0.74rem; color:var(--muted); margin-top:8px; line-height:1.45;">' +
+        'Calcolato con formula ufficiale ARERA sul tuo consumo (' + (hasConsumo ? formatNum(consumoAnnuo, 0) + ' ' + (ex.unita || '') : 'N/D') + '): ' +
+        '<strong>Variabile = ' + formulaNote + '</strong> sull\'ultimo indice reale chiuso (' + escapeHtml(OFFICIAL_REF.meseChiusoRif || 'Nov. 2026') + ': <strong>' + idxValStr + ' ' + unit + '</strong>). ' +
+        'Sul <a href="https://www.ilportaleofferte.it" target="_blank" rel="noopener noreferrer">Portale Offerte ARERA ↗</a> le stime variabili possono differire perché usano una curva previsionale a 12 mesi.' +
+      '</div>';
   }
 
   function renderOfficialRefBox(ex) {
@@ -4357,20 +4352,36 @@
     var isElec = isElectricitySupply(ex);
     var isGas = isGasSupply(ex);
 
-    var rawScen = Array.isArray(mk.scenari_annui) ? mk.scenari_annui.slice() : [];
-    // Modello pulito a 3 scenari certi: (1) Bolletta attuale, (2) ARERA ufficiale, (3) Miglior Prezzo Fisso (Open Data ARERA).
-    // Rimuove eventuali vecchi scenari "Variabile Mercato Libero" da report salvati in precedenza.
-    if (rawScen.length >= 4 && rawScen[2] && /variabile/i.test(rawScen[2].nome || '')) {
-      rawScen = [rawScen[0], rawScen[1], rawScen[3]];
-    } else if (rawScen.length > 3) {
-      rawScen = rawScen.slice(0, 3);
-    }
-
-    // Popola sempre lo Scenario 3 con il miglior Prezzo Fisso reale da Open Data ARERA sul consumo esatto dell'utente
+    var rawScen = Array.isArray(mk.scenari_annui) ? mk.scenari_annui.slice(0, 4) : [];
+    // Popola Scenario 3 (Miglior Variabile) e Scenario 4 (Miglior Fisso) con le migliori offerte reali da Open Data ARERA
     var ml = OFFICIAL_REF.mercatoLibero || {};
+    var varPool = isGas
+      ? ((Array.isArray(ml.gasVarPool) && ml.gasVarPool.length) ? ml.gasVarPool : (ml.gasVarTop3 || []))
+      : ((Array.isArray(ml.luceVarPool) && ml.luceVarPool.length) ? ml.luceVarPool : (ml.luceVarTop3 || []));
     var fixPool = isGas
       ? ((Array.isArray(ml.gasFixPool) && ml.gasFixPool.length) ? ml.gasFixPool : (ml.gasFixTop3 || []))
       : ((Array.isArray(ml.luceFixPool) && ml.luceFixPool.length) ? ml.luceFixPool : (ml.luceFixTop3 || []));
+
+    if (varPool.length > 0 && consumoAnnuo !== null && consumoAnnuo >= 0) {
+      var bestVarOffer = varPool[0];
+      var bestVarCost = Infinity;
+      varPool.forEach(function(o) {
+        var est = computeOfferAnnualEstimate(o, isGas, consumoAnnuo, 0, ex);
+        if (est < bestVarCost) { bestVarCost = est; bestVarOffer = o; }
+      });
+      if (bestVarOffer) {
+        var effVarQuota = (parseFlexibleNumber(bestVarOffer.quotaFissaAnno) || 0) - (parseFlexibleNumber(bestVarOffer.bonusAnno) > 0 ? parseFlexibleNumber(bestVarOffer.bonusAnno) : 0);
+        rawScen[2] = {
+          nome: '3. Migliore Tariffa Variabile (Open Data ARERA)',
+          dettaglio_tariffa: bestVarOffer.nome + (bestVarOffer.codice ? ' • Cod. ' + bestVarOffer.codice : '') + (bestVarOffer.bonusAnno > 0 ? ' • Bonus 1° anno -' + formatEur(bestVarOffer.bonusAnno) : ''),
+          prezzo_unitario_applicato: isGas ? bestVarOffer.prezzoSmc : bestVarOffer.prezzoNetto,
+          prezzo_include_perdite: isGas ? null : Boolean(bestVarOffer.includePerdite),
+          quota_fissa_annua_applicata: effVarQuota,
+          rete_oneri_accise_netto: 0
+        };
+      }
+    }
+
     if (fixPool.length > 0 && consumoAnnuo !== null && consumoAnnuo >= 0) {
       var bestFixOffer = fixPool[0];
       var bestFixCost = Infinity;
@@ -4380,8 +4391,8 @@
       });
       if (bestFixOffer) {
         var effFixQuota = (parseFlexibleNumber(bestFixOffer.quotaFissaAnno) || 0) - (parseFlexibleNumber(bestFixOffer.bonusAnno) > 0 ? parseFlexibleNumber(bestFixOffer.bonusAnno) : 0);
-        rawScen[2] = {
-          nome: '3. Migliore Tariffa Prezzo Fisso (Open Data ARERA)',
+        rawScen[3] = {
+          nome: '4. Migliore Tariffa Prezzo Fisso (Open Data ARERA)',
           dettaglio_tariffa: bestFixOffer.nome + (bestFixOffer.codice ? ' • Cod. ' + bestFixOffer.codice : '') + (bestFixOffer.bonusAnno > 0 ? ' • Bonus 1° anno -' + formatEur(bestFixOffer.bonusAnno) : ''),
           prezzo_unitario_applicato: isGas ? bestFixOffer.prezzoSmc : bestFixOffer.prezzoNetto,
           prezzo_include_perdite: isGas ? null : Boolean(bestFixOffer.includePerdite),
@@ -4391,11 +4402,12 @@
       }
     }
 
-    var targetScenCount = 3;
+    var targetScenCount = 4;
     var defaultNames = [
       '1. Stima 12 mesi ai prezzi di questa bolletta',
       '2. Riferimento Ufficiale ARERA (Vulnerabili)',
-      '3. Migliore Tariffa Prezzo Fisso (Open Data ARERA)'
+      '3. Migliore Tariffa Variabile (Open Data ARERA)',
+      '4. Migliore Tariffa Prezzo Fisso (Open Data ARERA)'
     ];
     for (var k = 0; k < targetScenCount; k++) {
       if (!rawScen[k] || typeof rawScen[k] !== 'object') {
@@ -4531,10 +4543,11 @@
 
     var billFixedAnnual = (ex.quota_fissa_vendita_mensile !== null ? ex.quota_fissa_vendita_mensile * 12 : 0);
     var defaultAreraFixed = isGas ? OFFICIAL_REF.gas.qvdFissaVulnAnno : OFFICIAL_REF.luce.pcvVulnAnno;
+    var defaultVarFixed = isGas ? OFFICIAL_REF.mercatoLibero.gasVarMin.quotaFissaAnno : OFFICIAL_REF.mercatoLibero.luceVarMin.quotaFissaAnno;
     var defaultFixFixed = isGas ? OFFICIAL_REF.mercatoLibero.gasFixMin.quotaFissaAnno : OFFICIAL_REF.mercatoLibero.luceFixMin.quotaFissaAnno;
 
     var built = [];
-    var fallbacks = [billFixedAnnual, defaultAreraFixed, defaultFixFixed];
+    var fallbacks = [billFixedAnnual, defaultAreraFixed, defaultVarFixed, defaultFixFixed];
     for (var i = 0; i < targetScenCount; i++) {
       built.push(buildScenario(rawScen[i], i, fallbacks[i] || 108.0));
     }
@@ -5060,8 +5073,8 @@
     var mk = record.market;
     var unit = ex.unita || (isGasSupply(ex) ? 'Smc' : 'kWh');
 
-    // Riallinea automaticamente anche le bollette già salvate al modello pulito a 3 scenari + calcolo ARERA completo
-    if (mk && Array.isArray(mk.scenari_annui) && mk.scenari_annui.length > 0 && (mk.scenari_annui[0].rete_netto == null || mk.scenari_annui.length !== 3)) {
+    // Riallinea automaticamente anche le bollette già salvate al modello completo a 4 scenari (Bolletta, ARERA, Variabile Open Data, Fisso Open Data)
+    if (mk && Array.isArray(mk.scenari_annui) && mk.scenari_annui.length > 0 && (mk.scenari_annui[0].rete_netto == null || mk.scenari_annui.length !== 4)) {
       normalizeScenariosMath(ex, mk);
     }
 
