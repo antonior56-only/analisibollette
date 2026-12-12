@@ -4692,6 +4692,26 @@
     var isGas = isGasSupply(ex);
 
     var rawScen = Array.isArray(mk.scenari_annui) ? mk.scenari_annui.slice(0, 4) : [];
+    // Scenario 1 (bolletta attuale): forza sempre la quota energia/materia prima unitaria (MAI il prezzo_medio_finito tutto incluso!)
+    if (!(rawScen[0] && rawScen[0].isManualOverride)) {
+      var billMatUnit = parseFlexibleNumber(ex.prezzo_materia_prima_unitario);
+      if (!isNaN(billMatUnit) && billMatUnit > 0) {
+        if (!rawScen[0] || typeof rawScen[0] !== 'object') {
+          rawScen[0] = { nome: '1. Stima 12 mesi ai prezzi di questa bolletta', dettaglio_tariffa: '' };
+        }
+        var prevS1Price = parseFlexibleNumber(rawScen[0].prezzo_unitario_applicato);
+        var billFixAnn = ex.quota_fissa_vendita_mensile !== null ? Math.round(ex.quota_fissa_vendita_mensile * 12 * 100) / 100 : null;
+        rawScen[0].prezzo_unitario_applicato = billMatUnit;
+        rawScen[0].prezzo_include_perdite = isGas ? null : ex.include_perdite_rete;
+        if (billFixAnn !== null) {
+          rawScen[0].quota_fissa_annua_applicata = billFixAnn;
+        }
+        if (!rawScen[0].dettaglio_tariffa || isNaN(prevS1Price) || Math.abs(prevS1Price - billMatUnit) > 0.001) {
+          var qFixLbl = billFixAnn !== null ? billFixAnn : (parseFlexibleNumber(rawScen[0].quota_fissa_annua_applicata) || 0);
+          rawScen[0].dettaglio_tariffa = formatNum(billMatUnit, 4) + ' €/' + (isGas ? 'Smc' : 'kWh') + ' (materia prima) + quota fissa ' + formatEur(qFixLbl) + '/anno';
+        }
+      }
+    }
     // Popola Scenario 3 (Miglior Variabile) e Scenario 4 (Miglior Fisso) con le migliori offerte reali da Open Data ARERA (Domestico o Impresa/Altri Usi)
     var ml = OFFICIAL_REF.mercatoLibero || {};
     var isNonDomScen = isNonDomesticSupply(ex);
@@ -4956,7 +4976,7 @@
       congruityRule +
       '2. PROIEZIONE COSTI FUTURI (12 MESI • IVA COMPRESA) sul consumo annuo di ' + targetConsumo + ' ' + extracted.unita + ':\n' +
       '   REGOLA SULL\'ULTIMO DATO DISPONIBILE (' + closedYear + '): Restituisci 4 scenari completi riferiti ESCLUSIVAMENTE a ' + (isGasBill ? 'Gas Naturale (€/Smc)' : 'Energia Elettrica (€/kWh)') + ':\n' +
-      '   - Scenario 1: Stima 12 mesi ai prezzi di questa bolletta proiettati sul consumo annuo.\n' +
+      '   - Scenario 1: Stima 12 mesi ai prezzi di questa bolletta proiettati sul consumo annuo (usa SOLO prezzo_materia_prima_unitario + quota_fissa_vendita_mensile*12, MAI prezzo_medio_finito tutto incluso).\n' +
       scen2Rule +
       '   - Scenario 3 (Migliore Tariffa Variabile Mercato Libero): cerca sul Portale Offerte ARERA / mercato libero italiano l\'offerta indicizzata ' + (isGasBill ? 'PSV' : 'PUN') + ' più economica disponibile oggi (indica nome offerta/operatore, spread e quota fissa annua più bassa).\n' +
       '   - Scenario 4 (Migliore Tariffa Prezzo Fisso Mercato Libero): cerca sul Portale Offerte ARERA / mercato libero italiano l\'offerta a prezzo fisso bloccato più economica disponibile oggi (indica nome offerta/operatore, prezzo unitario fisso e quota fissa annua).\n' +
