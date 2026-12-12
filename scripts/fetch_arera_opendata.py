@@ -307,18 +307,26 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
                 elem.clear()
                 continue
 
-            # Escludi offerte con restrizioni territoriali strette (es. solo pochi comuni) nella classifica nazionale
+            # Escludi offerte con restrizioni territoriali strette (es. solo pochi comuni) nella classifica nazionale.
+            # Nel tracciato SII ARERA <ZoneOfferta> è l'UNIONE di Regioni intere + Province intere + singoli Comuni extra
+            # (es. Hera Comm copre 15 Regioni intere + 12 Province + 588 Comuni -> ~85% d'Italia, NON è un'offerta locale!).
             zone_node = next((c for c in elem if local_name(c.tag) == "ZoneOfferta"), None)
             is_local_only = False
             if zone_node is not None:
                 regioni = [c.text.strip() for c in zone_node if local_name(c.tag) == "REGIONE" and c.text]
                 province = [c.text.strip() for c in zone_node if local_name(c.tag) == "PROVINCIA" and c.text]
                 comuni = [c.text.strip() for c in zone_node if local_name(c.tag) == "COMUNE" and c.text]
-                if comuni or (province and len(province) < 40) or (regioni and len(regioni) < 12):
+                approx_prov_cov = (len(regioni) * 5.0) + len(province) + (len(comuni) / 80.0)
+                if (regioni or province or comuni) and len(regioni) < 10 and approx_prov_cov < 38:
                     is_local_only = True
             if is_local_only:
                 elem.clear()
                 continue
+
+            # Estrai eventuali limiti di consumo (CONSUMO_MIN / CONSUMO_MAX) da CaratteristicheOfferta
+            car_node = next((c for c in elem if local_name(c.tag) == "CaratteristicheOfferta"), None)
+            consumo_min = parse_float(child_text(car_node, "CONSUMO_MIN")) if car_node is not None else None
+            consumo_max = parse_float(child_text(car_node, "CONSUMO_MAX")) if car_node is not None else None
 
             piva = child_text(ident, "PIVA_UTENTE") if ident is not None else ""
             cod_offerta = child_text(ident, "COD_OFFERTA") if ident is not None else ""
@@ -444,6 +452,18 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
                     band_means = [sum(v) for v in energy_bands.values()]
                     unit_sum += sum(band_means) / len(band_means)
 
+            # Verifica se il venditore Luce dichiara dispacciamento proprio fisso (solo TIPO_DISPACCIAMENTO == '13', es. VALORE_DISP=0.000000 già incluso nel prezzo)
+            # senza dispacciamento regolato ARERA (01..12, 14): in tal caso non va sommato CDISPd (0,016776 €/kWh) due volte!
+            include_disp = False
+            if not is_gas:
+                disp_nodes = find_descendants(elem, "Dispacciamento")
+                disp_codes = {child_text(dn, "TIPO_DISPACCIAMENTO") for dn in disp_nodes if child_text(dn, "TIPO_DISPACCIAMENTO")}
+                if disp_codes and disp_codes == {"13"}:
+                    extra_disp = sum(parse_float(child_text(dn, "VALORE_DISP")) or 0.0 for dn in disp_nodes)
+                    if 0.0 <= extra_disp <= 0.08:
+                        unit_sum += extra_disp
+                        include_disp = True
+
             # Verifica plausibilità prezzi
             max_fix = 600 if is_biz else 360
             if fixed_annual < -100 or fixed_annual > max_fix:
@@ -519,7 +539,8 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
             else:
                 ref_c = 5000.0 if is_biz else 2000.0
                 p_lordo = final_unit if include_perdite else final_unit * 1.10
-                rank_cost = ref_c * p_lordo + fixed_annual - bonus_anno
+                disp_rank = 0.0 if include_disp else 0.016776
+                rank_cost = ref_c * (p_lordo + disp_rank) + fixed_annual - bonus_anno
 
             rec = {
                 "nome": f"{fornitore} — {nome_offerta}",
@@ -533,6 +554,10 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
                 "bonusAnno": round(bonus_anno, 2),
                 "_rank": round(rank_cost, 2),
             }
+            if consumo_min and consumo_min > 0:
+                rec["consumoMin"] = round(consumo_min, 0)
+            if consumo_max and 500 <= consumo_max < 9000000:
+                rec["consumoMax"] = round(consumo_max, 0)
             if is_gas:
                 rec["prezzoSmc"] = final_unit
                 if is_var:
@@ -544,6 +569,8 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
             else:
                 rec["prezzoNetto"] = final_unit
                 rec["includePerdite"] = include_perdite
+                if include_disp:
+                    rec["includeDisp"] = True
                 if is_var:
                     rec["spread"] = round(spread, 4)
                     rec["idxCode"] = idx_code or "PUN"
@@ -602,8 +629,8 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
 
     top_fix = dedup_and_top(fix_offers, 25)
     top_var = dedup_and_top(var_offers, 25)
-    top_fix_biz = dedup_and_top(fix_biz_offers, 15)
-    top_var_biz = dedup_and_top(var_biz_offers, 15)
+    top_fix_biz = dedup_and_top(fix_biz_offers, 25)
+    top_var_biz = dedup_and_top(var_biz_offers, 25)
     print(
         f"[{commodity.upper()}] Viste {total_seen} offerte (scadute: {skipped_inactive}) -> "
         f"Domestico: {len(fix_offers)} fis/{len(var_offers)} var (top {len(top_fix)}+{len(top_var)}) | "
