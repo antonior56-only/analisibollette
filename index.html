@@ -3783,6 +3783,15 @@
     }
   };
 
+  function isOfferEligibleForConsumption(offer, consumoAnnuo) {
+    if (!offer || isNaN(consumoAnnuo) || consumoAnnuo <= 0) return true;
+    var cMin = parseFlexibleNumber(offer.consumoMin);
+    var cMax = parseFlexibleNumber(offer.consumoMax);
+    if (!isNaN(cMin) && cMin > 0 && consumoAnnuo < cMin) return false;
+    if (!isNaN(cMax) && cMax >= 500 && consumoAnnuo > cMax) return false;
+    return true;
+  }
+
   function computeOfferAnnualEstimate(offer, isGas, consumoAnnuo, reteBase, ex) {
     var isVarOffer = offer && offer.spread != null && !isNaN(parseFlexibleNumber(offer.spread));
     var rawP = isVarOffer
@@ -3796,7 +3805,8 @@
       return computeAreraGasBreakdown(consumoAnnuo, rawP, effectiveFixed, ex).totale_annuo_ivato;
     }
     var mult = (isVarOffer || !offer.includePerdite) ? 1.10 : 1.0;
-    return computeAreraLuceBreakdown(consumoAnnuo, rawP * mult, effectiveFixed, ex, true).totale_annuo_ivato;
+    var addDisp = !Boolean(offer && offer.includeDisp);
+    return computeAreraLuceBreakdown(consumoAnnuo, rawP * mult, effectiveFixed, ex, addDisp).totale_annuo_ivato;
   }
 
   function renderTop3PersonalizedCard(ex, mk) {
@@ -3828,7 +3838,9 @@
       : (isGas ? (Array.isArray(ml.gasFixPool) && ml.gasFixPool.length ? 'gasFixPool' : 'gasFixTop3') : (Array.isArray(ml.luceFixPool) && ml.luceFixPool.length ? 'luceFixPool' : 'luceFixTop3'));
 
     function buildColumnHtml(colTitle, listKey) {
-      var list = Array.isArray(ml[listKey]) ? ml[listKey] : [];
+      var rawList = Array.isArray(ml[listKey]) ? ml[listKey] : [];
+      var filteredList = hasConsumo ? rawList.filter(function(o) { return isOfferEligibleForConsumption(o, consumoAnnuo); }) : rawList;
+      var list = filteredList.length > 0 ? filteredList : rawList;
       var enriched = list.map(function(o, origIdx) {
         var estTot = hasConsumo ? computeOfferAnnualEstimate(o, isGas, consumoAnnuo, reteBase, ex) : null;
         var diff = (estTot !== null && totAttuale > 0) ? Math.round((estTot - totAttuale) * 100) / 100 : null;
@@ -4691,9 +4703,11 @@
       : (isGas ? ((Array.isArray(ml.gasFixPool) && ml.gasFixPool.length) ? ml.gasFixPool : (ml.gasFixTop3 || [])) : ((Array.isArray(ml.luceFixPool) && ml.luceFixPool.length) ? ml.luceFixPool : (ml.luceFixTop3 || [])));
 
     if (!(rawScen[2] && rawScen[2].isManualOverride) && varPool.length > 0 && consumoAnnuo !== null && consumoAnnuo >= 0) {
-      var bestVarOffer = varPool[0];
+      var eligVarPool = varPool.filter(function(o) { return isOfferEligibleForConsumption(o, consumoAnnuo); });
+      var useVarPool = eligVarPool.length > 0 ? eligVarPool : varPool;
+      var bestVarOffer = useVarPool[0];
       var bestVarCost = Infinity;
-      varPool.forEach(function(o) {
+      useVarPool.forEach(function(o) {
         var est = computeOfferAnnualEstimate(o, isGas, consumoAnnuo, 0, ex);
         if (est < bestVarCost) { bestVarCost = est; bestVarOffer = o; }
       });
@@ -4707,6 +4721,7 @@
           dettaglio_tariffa: bestVarOffer.nome + (bestVarOffer.codice ? ' • Cod. ' + bestVarOffer.codice : '') + (bestVarOffer.bonusAnno > 0 ? ' • Bonus 1° anno -' + formatEur(bestVarOffer.bonusAnno) : ''),
           prezzo_unitario_applicato: dynVarP,
           prezzo_include_perdite: isGas ? null : false,
+          dispacciamento_applicato: isGas ? null : !Boolean(bestVarOffer.includeDisp),
           quota_fissa_annua_applicata: effVarQuota,
           rete_oneri_accise_netto: 0
         };
@@ -4714,9 +4729,11 @@
     }
 
     if (!(rawScen[3] && rawScen[3].isManualOverride) && fixPool.length > 0 && consumoAnnuo !== null && consumoAnnuo >= 0) {
-      var bestFixOffer = fixPool[0];
+      var eligFixPool = fixPool.filter(function(o) { return isOfferEligibleForConsumption(o, consumoAnnuo); });
+      var useFixPool = eligFixPool.length > 0 ? eligFixPool : fixPool;
+      var bestFixOffer = useFixPool[0];
       var bestFixCost = Infinity;
-      fixPool.forEach(function(o) {
+      useFixPool.forEach(function(o) {
         var est = computeOfferAnnualEstimate(o, isGas, consumoAnnuo, 0, ex);
         if (est < bestFixCost) { bestFixCost = est; bestFixOffer = o; }
       });
@@ -4727,6 +4744,7 @@
           dettaglio_tariffa: bestFixOffer.nome + (bestFixOffer.codice ? ' • Cod. ' + bestFixOffer.codice : '') + (bestFixOffer.bonusAnno > 0 ? ' • Bonus 1° anno -' + formatEur(bestFixOffer.bonusAnno) : ''),
           prezzo_unitario_applicato: isGas ? bestFixOffer.prezzoSmc : bestFixOffer.prezzoNetto,
           prezzo_include_perdite: isGas ? null : Boolean(bestFixOffer.includePerdite),
+          dispacciamento_applicato: isGas ? null : !Boolean(bestFixOffer.includeDisp),
           quota_fissa_annua_applicata: effFixQuota,
           rete_oneri_accise_netto: 0
         };
