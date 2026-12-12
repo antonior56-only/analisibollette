@@ -970,6 +970,10 @@
       <div style="margin-bottom:14px;">
         <label style="font-size:0.82rem; font-weight:600; color:var(--muted); display:block; margin-bottom:4px;" for="userNotes">Note aggiuntive (opzionale)</label>
         <input type="text" id="userNotes" placeholder="Es. Verifica se il prezzo fisso conviene rispetto a STG, oppure presenza polizza...">
+        <label style="display:flex; align-items:flex-start; gap:7px; margin-top:8px; font-size:0.8rem; color:var(--text); cursor:pointer;">
+          <input type="checkbox" id="optNonDomIva10" style="width:auto; margin-top:2px;">
+          <span><strong>IVA agevolata al 10% per uso non domestico</strong> <span style="color:var(--muted);">(es. imprese manifatturiere/estrattive/agricole, alberghi/strutture ricettive, consorzi irrigui — modificabile anche nel report)</span></span>
+        </label>
       </div>
 
       <button type="button" id="analyzeBtn" class="btn btn-primary" onclick="startAnalysis()">
@@ -1046,6 +1050,7 @@
         </div>
         <div id="repAnnualWarn" class="annual-warn-banner"></div>
         <div id="repOldBillWarn" class="annual-warn-banner"></div>
+        <div id="repNonDomIvaBar" class="no-print" style="display:none; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:10px; padding:7px 10px; border-radius:8px; background:var(--surface-2, #f8fafc); border:1px solid var(--border);"></div>
         <div id="repProjBars" class="proj-bars"></div>
         <p id="repProjIntro" style="font-size:0.79rem; color:var(--muted);"></p>
       </div>
@@ -3915,7 +3920,7 @@
     }
 
     var openDataBadge = OFFICIAL_REF.isAreraOpenData
-      ? '<div style="display:inline-flex; align-items:center; gap:6px; background:var(--ok-bg); color:var(--ok); font-size:0.76rem; font-weight:700; padding:4px 10px; border-radius:999px; margin-bottom:10px;">✔ Open Data Ufficiale ARERA del ' + escapeHtml(formatDateIt(OFFICIAL_REF.verificatoIl)) + (isNonDom ? ' — 🏢 Offerte Altri Usi / Impresa (IVA 22%)' : ' — solo offerte reali (operatori registrati)') + '</div>'
+      ? '<div style="display:inline-flex; align-items:center; gap:6px; background:var(--ok-bg); color:var(--ok); font-size:0.76rem; font-weight:700; padding:4px 10px; border-radius:999px; margin-bottom:10px;">✔ Open Data Ufficiale ARERA del ' + escapeHtml(formatDateIt(OFFICIAL_REF.verificatoIl)) + (isNonDom ? (' — 🏢 Offerte Altri Usi / Impresa (' + (isNonDomesticReducedIva(ex) ? 'IVA 10% agevolata' : 'IVA 22%') + ')') : ' — solo offerte reali (operatori registrati)') + '</div>'
       : '';
 
     var idxName = isGas ? 'PSV' : 'PUN';
@@ -4366,6 +4371,10 @@
     return /\b(?:altri\s+usi|non\s+domestico|business|industriale|artigianale|commerciale)\b/.test(subCheck);
   }
 
+  function isNonDomesticReducedIva(ex) {
+    return isNonDomesticSupply(ex) && Boolean(ex && ex.iva_agevolata_10 === true);
+  }
+
   /**
    * Calcolo automatico deterministico ARERA (stile Portale Offerte) per tutte le voci Gas Naturale:
    * 1) Vendita gas naturale (quota fissa + quota energia)
@@ -4460,7 +4469,11 @@
     var iva10 = 0;
     var iva22 = 0;
     if (nonDomGas) {
-      iva22 = imponibileTot * 0.22;
+      if (isNonDomesticReducedIva(ex)) {
+        iva10 = imponibileTot * 0.10;
+      } else {
+        iva22 = imponibileTot * 0.22;
+      }
     } else {
       var rawBase10 = venditaVarLow + reteVarLow + oneriVarLow + imposteLow;
       var fisseComplessive = qFix + reteFissa + oneriFissa;
@@ -4551,7 +4564,7 @@
 
     var reteOneriImposte = reteTot + oneriTot + imposteTot;
     var imponibileTot = Math.max(0, venditaTot + reteOneriImposte);
-    var ivaRate = nonDom ? 0.22 : 0.10;
+    var ivaRate = nonDom ? (isNonDomesticReducedIva(ex) ? 0.10 : 0.22) : 0.10;
     var ivaTot = imponibileTot * ivaRate;
     var totaleIvato = imponibileTot + ivaTot;
 
@@ -4581,7 +4594,7 @@
     var c = isNaN(cParsed) ? 0 : Math.max(0, cParsed);
 
     if (isNonDomesticSupply(ex)) {
-      return imp * 0.22;
+      return imp * (isNonDomesticReducedIva(ex) ? 0.10 : 0.22);
     }
     if (isGasSupply(ex)) {
       if (c <= 0) {
@@ -4628,6 +4641,7 @@
 
     ex.include_perdite_rete = (typeof ex.include_perdite_rete === 'boolean') ? ex.include_perdite_rete : null;
     ex.prezzo_include_dispacciamento = (typeof ex.prezzo_include_dispacciamento === 'boolean') ? ex.prezzo_include_dispacciamento : null;
+    ex.iva_agevolata_10 = (typeof ex.iva_agevolata_10 === 'boolean') ? ex.iva_agevolata_10 : false;
 
     if (ex.parametri_tecnici && typeof ex.parametri_tecnici === 'object') {
       ['coeff_c', 'pcs_p'].forEach(function(k) {
@@ -5201,6 +5215,7 @@
         'REGOLA ANTI-INVENZIONE: Estrai SOLO dati effettivamente presenti o ricavabili con certezza aritmetica dalla bolletta. Se un dato manca, scrivi "Non rilevato" (per testi) o null (per numeri).\n' +
         'SEPARAZIONE QUOTA VARIABILE E QUOTA FISSA: in "prezzo_materia_prima_unitario" inserisci ESCLUSIVAMENTE la componente variabile legata ai consumi (€/Smc o €/kWh), SENZA MAI includere la quota fissa mensile di vendita (PCV/QVD). La quota fissa va SOLO in "quota_fissa_vendita_mensile" (€/mese). Se in bolletta è riportato solo il totale della "Spesa per la materia gas/energia" (variabile + fissa insieme), sottrai la quota fissa prima di dividere per i consumi; se non è possibile scorporarla, scrivi null in "prezzo_materia_prima_unitario".\n' +
         'Per l\'Energia Elettrica imposta "prezzo_include_dispacciamento": true se "prezzo_materia_prima_unitario" include già il dispacciamento (PD/CDISPd), false se è il solo prezzo puro dell\'energia (PE o PUN+spread senza dispacciamento), null per il Gas o se non determinabile.\n' +
+        'Imposta "iva_agevolata_10": true se si tratta di un\'utenza non domestica/impresa/altri usi a cui in bolletta risulta applicata l\'IVA agevolata al 10% (es. imprese manifatturiere/estrattive/agricole, alberghi/strutture ricettive, consorzi irrigui); false altrimenti.\n' +
         'Per periodo_inizio e periodo_fine usa il formato ISO YYYY-MM-DD ogni volta che la data è leggibile.\n' +
         'Escludi sempre il Canone RAI (tipicamente 9 €/mese o 7,50 €/mese) e depositi cauzionali dal calcolo del prezzo medio finito dell\'energia.\n' +
         'Per scomposizione: riporta importi positivi per addebiti e importi NEGATIVI per eventuali sconti, Bonus Sociale, parametro gamma STG negativo o ricalcoli a credito, così che la somma delle 6 righe coincida con totale_pagare.\n' +
@@ -5235,6 +5250,7 @@
         '  "quota_fissa_vendita_mensile": number|null,\n' +
         '  "include_perdite_rete": boolean|null,\n' +
         '  "prezzo_include_dispacciamento": boolean|null,\n' +
+        '  "iva_agevolata_10": boolean,\n' +
         '  "scomposizione": [\n' +
         '    {"voce": "Materia Energia/Gas (Quota Variabile)", "dettaglio": "string", "importo": number},\n' +
         '    {"voce": "Materia Energia/Gas (Quota Fissa Commercializzazione)", "dettaglio": "string", "importo": number},\n' +
@@ -5254,6 +5270,10 @@
       }, false, signal);
 
       var extracted = normalizeExtractedData(parseJsonAI(rawExtractRes.text));
+      var optIva10El = document.getElementById('optNonDomIva10');
+      if (optIva10El && optIva10El.checked) {
+        extracted.iva_agevolata_10 = true;
+      }
 
       document.getElementById('loaderTitle').textContent = 'Fase 2/2 — Verifica ultimi indici ufficiali ARERA / GME e proiezioni...';
       document.getElementById('loaderSub').textContent = 'Confronto con valori ufficiali ARERA (CMEM,m / QVD / PCV / STG) e PUN Index GME';
@@ -5834,8 +5854,24 @@
       }
     }
 
+    var nonDomIvaBar = document.getElementById('repNonDomIvaBar');
+    if (nonDomIvaBar) {
+      if (isNonDomesticSupply(ex)) {
+        var useIva10 = isNonDomesticReducedIva(ex);
+        nonDomIvaBar.style.display = 'flex';
+        nonDomIvaBar.innerHTML =
+          '<span style="font-size:0.75rem; color:var(--muted); font-weight:700;">🏢 IVA utenza non domestica:</span>' +
+          '<button type="button" class="btn btn-sm ' + (!useIva10 ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 9px; font-size:0.72rem;" onclick="setNonDomesticIva10(false)">IVA 22% (ordinaria)</button>' +
+          '<button type="button" class="btn btn-sm ' + (useIva10 ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 9px; font-size:0.72rem;" onclick="setNonDomesticIva10(true)">IVA 10% (agevolata)</button>' +
+          '<span style="font-size:0.71rem; color:var(--muted);">Imprese manifatturiere/estrattive/agricole, strutture ricettive, consorzi irrigui, ecc.</span>';
+      } else {
+        nonDomIvaBar.style.display = 'none';
+        nonDomIvaBar.innerHTML = '';
+      }
+    }
+
     var ivaRuleNote = isNonDomesticSupply(ex)
-      ? 'IVA utenza non domestica/condominio calcolata al 22%'
+      ? (isNonDomesticReducedIva(ex) ? 'IVA utenza non domestica agevolata calcolata al 10%' : 'IVA utenza non domestica/condominio calcolata al 22%')
       : (isGasSupply(ex) ? 'IVA gas calcolata al 22% sulle quote fisse e al 10% sui consumi fino a 480 Smc + 22% eccedenza' : 'IVA domestica calcolata al 10%');
 
     document.getElementById('repProjIntro').textContent =
@@ -6115,6 +6151,16 @@
         refInput.value = getLastClosedMonthIt(new Date()) + ' (corretto manualmente)';
       }
     }
+  };
+
+  window.setNonDomesticIva10 = async function(useIva10) {
+    if (!currentReport || !currentReport.extracted || !currentReport.market) return;
+    currentReport.extracted.iva_agevolata_10 = Boolean(useIva10);
+    currentReport.market = normalizeScenariosMath(currentReport.extracted, currentReport.market);
+    currentReport.updatedAt = new Date().toISOString();
+    await saveAnalysisToDB(currentReport);
+    await loadHistoryList();
+    await renderReport(currentReport);
   };
 
   window.applyManualIndexOverride = async function() {
