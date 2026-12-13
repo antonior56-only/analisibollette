@@ -1201,7 +1201,7 @@
             <div class="sim-grid">
               <div>
                 <label id="simPriceLabel" for="simUnitPrice" style="font-size:0.78rem; font-weight:700; color:var(--muted); display:block; margin-bottom:4px;">Prezzo energia/gas (€/kWh)</label>
-                <input type="text" inputmode="decimal" id="simUnitPrice" placeholder="Es. 0,1526">
+                <input type="text" inputmode="decimal" id="simUnitPrice" placeholder="Es. 0,1526" oninput="window.simOfferIncludesDisp=false;">
               </div>
               <div>
                 <label for="simFixedMonth" style="font-size:0.78rem; font-weight:700; color:var(--muted); display:block; margin-bottom:4px;">Canone fisso del fornitore (€/mese)</label>
@@ -3780,6 +3780,8 @@
     fEl.value = formatNum((offer.quotaFissaAnno || 0) / 12, 2);
     if (bEl) bEl.value = offer.bonusAnno > 0 ? formatNum(offer.bonusAnno, 2) : '0';
     if (lEl) lEl.checked = isGasList ? false : (isVar || !offer.includePerdite);
+    // Stessa ipotesi delle card Top 3: niente CDISPd aggiuntivo se l'offerta lo include già nel prezzo
+    window.simOfferIncludesDisp = !isGasList && Boolean(offer.includeDisp);
     var simCard = document.getElementById('repSimCard');
     if (simCard && simCard.tagName === 'DETAILS') simCard.open = true;
     window.runOfferSimulator();
@@ -3823,7 +3825,7 @@
     var unit = isGas ? '€/Smc' : '€/kWh';
     var supplyTitle = isGas ? 'Gas' : 'Luce';
     var ml = OFFICIAL_REF.mercatoLibero || {};
-    var activeZone = getUserLocation() || ml.zonaRif || 'Italia';
+    var activeZone = getBillLocation(ex) || ml.zonaRif || 'Italia';
     var consumoAnnuo = parseFlexibleNumber(mk.consumo_annuo_usato);
     var hasConsumo = !isNaN(consumoAnnuo) && consumoAnnuo >= 0;
     var scen1 = (mk.scenari_annui && mk.scenari_annui[0]) || {};
@@ -3904,6 +3906,7 @@
             '<div><strong>#' + (rankIdx + 1) + ' ' + escapeHtml(o.nome) + '</strong>' + fasciaBadgeHtml + metaHtml + '</div>' +
             '<div class="top3-card-cost">' +
               (item.estTot !== null ? '<strong>' + formatEur(item.estTot) + '/anno</strong>' : '') +
+              (item.estTot === 0 && o.bonusAnno > 0 ? '<span style="font-size:0.68rem;color:var(--muted);display:block;">bonus &gt; costi: azzerato a 0 €</span>' : '') +
               diffHtml +
             '</div>' +
           '</div>' +
@@ -3955,21 +3958,47 @@
       '</div>';
   }
 
-  function renderOfficialRefBox(ex) {
+  function renderOfficialRefBox(ex, mk) {
     var box = document.getElementById('repOfficialRefBox');
     if (!box) return;
     var targetEx = ex || (currentReport && currentReport.extracted) || null;
+    var targetMk = mk || (currentReport && currentReport.market) || {};
     var isGas = targetEx ? isGasSupply(targetEx) : false;
+    var isNonDom = targetEx ? isNonDomesticSupply(targetEx) : false;
+    var isNonRes = targetEx && !isGas && !isNonDom && isNonResidenteLuce(targetEx);
     var supplyTitle = isGas ? 'Gas Naturale' : 'Energia Elettrica';
+    var tipLabel = isNonDom ? 'Altri Usi / Impresa' : (isNonRes ? 'Domestico non residente' : 'Domestico residente');
     var unit = isGas ? '€/Smc' : '€/kWh';
     var ml = OFFICIAL_REF.mercatoLibero || {};
-    var activeZone = getUserLocation() || ml.zonaRif || 'Ambito nazionale (Italia)';
+    var billZone = getBillLocation(targetEx) || ml.zonaRif || 'Italia (non impostato)';
+    var gasZoneTag = isGas ? (isSudGasZone(targetEx) ? ' • Accise Sud/Mezzogiorno' : ' • Accise Centro-Nord') : '';
+    var ivaTag = isNonDom
+      ? (isNonDomesticReducedIva(targetEx) ? ' • IVA 10% agevolata' : ' • IVA 22%')
+      : (isGas ? ' • IVA 10%/22%' : ' • IVA 10%');
 
     var filteredArera = filterRefEntriesForSupply(OFFICIAL_REF.voci, targetEx);
-    var topVarKey = isGas ? 'gasVarTop3' : 'luceVarTop3';
-    var topFixKey = isGas ? 'gasFixTop3' : 'luceFixTop3';
-    var topVarList = Array.isArray(ml[topVarKey]) ? ml[topVarKey] : [];
-    var topFixList = Array.isArray(ml[topFixKey]) ? ml[topFixKey] : [];
+    if (isNonDom) {
+      // Esclude la voce STG domestici non vulnerabili per le utenze impresa/altri usi
+      filteredArera = filteredArera.filter(function(v) {
+        return !/stg\s+domestici/i.test(String((v && v.label) || ''));
+      });
+    }
+
+    var consumoAnnuo = parseFlexibleNumber(targetMk.consumo_annuo_usato);
+    var hasConsumo = !isNaN(consumoAnnuo) && consumoAnnuo >= 0;
+    var fixPoolKey = isNonDom
+      ? (isGas ? (Array.isArray(ml.gasFixBizPool) && ml.gasFixBizPool.length ? 'gasFixBizPool' : 'gasFixTop3') : (Array.isArray(ml.luceFixBizPool) && ml.luceFixBizPool.length ? 'luceFixBizPool' : 'luceFixTop3'))
+      : (isGas ? (Array.isArray(ml.gasFixPool) && ml.gasFixPool.length ? 'gasFixPool' : 'gasFixTop3') : (Array.isArray(ml.luceFixPool) && ml.luceFixPool.length ? 'luceFixPool' : 'luceFixTop3'));
+    var rawFixPool = Array.isArray(ml[fixPoolKey]) ? ml[fixPoolKey] : [];
+    var eligFixPool = hasConsumo ? rawFixPool.filter(function(o) { return isOfferEligibleForConsumption(o, consumoAnnuo); }) : rawFixPool;
+    var useFixPool = eligFixPool.length > 0 ? eligFixPool : rawFixPool;
+    var topFixEnriched = useFixPool.map(function(o) {
+      var estTot = (hasConsumo && targetEx) ? computeOfferAnnualEstimate(o, isGas, consumoAnnuo, 0, targetEx) : null;
+      return { offer: o, estTot: estTot };
+    });
+    if (hasConsumo && targetEx) {
+      topFixEnriched.sort(function(a, b) { return (a.estTot || 0) - (b.estTot || 0); });
+    }
 
     var days = getOfficialRefAgeDays();
     var staleHtml = days > 45
@@ -3981,16 +4010,21 @@
         var linkHtml = safeUrl
           ? '<a href="' + escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(v.fonte) + ' ↗</a>'
           : escapeHtml(v.fonte);
-        return '<li>' + escapeHtml(v.label) + ': <b>' + escapeHtml(v.valore) + '</b> — ' + linkHtml + '</li>';
+        var indNote = (isNonDom && /vulnerabil|tutela/i.test(String(v.label || '')))
+          ? ' <em style="color:var(--muted);">(riferimento indicativo domestico)</em>'
+          : '';
+        return '<li>' + escapeHtml(v.label) + indNote + ': <b>' + escapeHtml(v.valore) + '</b> — ' + linkHtml + '</li>';
       }).join('');
     }
-    function renderTop3List(arr, listKey) {
-      return (arr || []).slice(0, 3).map(function(o, i) {
+    function renderTop3List(items) {
+      return (items || []).slice(0, 3).map(function(item, i) {
+        var o = item.offer;
         var p = isGas ? o.prezzoSmc : o.prezzoNetto;
+        var estStr = item.estTot !== null ? ' → <b>' + formatEur(item.estTot) + '/anno</b>' : '';
         return '<li style="margin-bottom:4px;">' +
           '<b>#' + (i + 1) + ' ' + escapeHtml(o.nome) + '</b>: ' +
-          '<b>' + formatNum(p, 4) + ' ' + unit + '</b> + ' + formatEur(o.quotaFissaAnno) + '/anno ' +
-          '<span style="color:var(--muted);">(' + escapeHtml(o.nota || '') + ')</span>' +
+          '<b>' + formatNum(p, 4) + ' ' + unit + '</b> + ' + formatEur(o.quotaFissaAnno) + '/anno' + estStr + ' ' +
+          '<span style="color:var(--muted);">(' + escapeHtml(o.nota || (o.codice ? 'Cod. ' + o.codice : '')) + ')</span>' +
         '</li>';
       }).join('');
     }
@@ -4001,15 +4035,20 @@
       '<div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px;">' +
         '<strong style="margin:0;">📌 Riferimenti ufficiali ARERA' + (isGas ? '' : ' / GME') + ' — ' + escapeHtml(supplyTitle) + ' (' + (OFFICIAL_REF.isLiveUpdated ? 'aggiornati live il ' : 'verificati il ') + escapeHtml(formatDateIt(OFFICIAL_REF.verificatoIl)) + ')</strong>' +
         '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
+          '<button type="button" class="btn btn-outline btn-sm no-print" style="padding:3px 9px; font-size:0.72rem;" onclick="editBillLocation()">📍 Comune bolletta</button>' +
           '<button type="button" class="btn btn-accent btn-sm btn-refresh-ref no-print" style="padding:3px 9px; font-size:0.72rem;" onclick="refreshMarketBenchmarks()">🔄 Aggiorna Listini (Live)</button>' +
           resetBtnHtml +
         '</div>' +
       '</div>' +
+      '<div style="font-size:0.76rem; color:var(--primary); font-weight:600; margin-bottom:6px;">' +
+        (isNonDom ? '🏢 ' : '🏠 ') + escapeHtml(tipLabel) + ' • 📍 ' + escapeHtml(billZone) + escapeHtml(gasZoneTag) + escapeHtml(ivaTag) +
+        (hasConsumo ? ' • ' + formatNum(consumoAnnuo, 0) + ' ' + escapeHtml(isGas ? 'Smc' : 'kWh') + '/anno' : '') +
+      '</div>' +
       '<div id="reportRefStatusBottom" class="no-print" style="display:none; font-size:0.78rem; margin-bottom:8px; padding:6px 9px; border-radius:7px;"></div>' +
       staleHtml +
       '<ul style="margin:6px 0 10px 18px; font-size:0.8rem;">' + renderAreraList(filteredArera) + '</ul>' +
-      '<strong>🔒 Top 3 Tariffe Prezzo Fisso (Open Data ARERA) — ' + escapeHtml(supplyTitle) + ' (' + escapeHtml(ml.rilevatoIl || '') + ')</strong>' +
-      '<ol style="margin:5px 0 0 18px; font-size:0.8rem; list-style:none; padding-left:0;">' + renderTop3List(topFixList, topFixKey) + '</ol>' +
+      '<strong>🔒 Top 3 Tariffe Prezzo Fisso (Open Data ARERA) — ' + escapeHtml(supplyTitle) + ' • ' + escapeHtml(tipLabel) + ' (' + escapeHtml(ml.rilevatoIl || '') + ')</strong>' +
+      '<ol style="margin:5px 0 0 18px; font-size:0.8rem; list-style:none; padding-left:0;">' + renderTop3List(topFixEnriched) + '</ol>' +
       '<div style="font-size:0.74rem; color:var(--muted); margin-top:6px;">Per le tariffe <strong>variabili</strong> verifica direttamente sul <a href="https://www.ilportaleofferte.it" target="_blank" rel="noopener noreferrer">Portale Offerte ARERA ↗</a> e usa il <strong>🧮 Simulatore</strong> sui tuoi consumi.</div>';
     box.style.display = 'block';
   }
@@ -4375,6 +4414,12 @@
     return isNonDomesticSupply(ex) && Boolean(ex && ex.iva_agevolata_10 === true);
   }
 
+  function getBillLocation(ex) {
+    var billLoc = (ex && typeof ex.comune_fornitura === 'string') ? ex.comune_fornitura.trim() : '';
+    if (billLoc && !/^non\s+rilevat[oa]$/i.test(billLoc)) return billLoc;
+    return (typeof getUserLocation === 'function' ? (getUserLocation() || '') : '').trim();
+  }
+
   /**
    * Calcolo automatico deterministico ARERA (stile Portale Offerte) per tutte le voci Gas Naturale:
    * 1) Vendita gas naturale (quota fissa + quota energia)
@@ -4383,8 +4428,8 @@
    * 4) Imposte: Accise a scaglioni (Centro-Nord o Sud/Mezzogiorno) + Addizionale regionale a scaglioni
    * 5) IVA gas domestico esatta (10% su quota variabile primi 480 Smc; 22% su tutte le quote fisse + eccedenza > 480 Smc)
    */
-  function isSudGasZone() {
-    var rawLoc = (typeof getUserLocation === 'function' ? (getUserLocation() || '') : '').trim();
+  function isSudGasZone(ex) {
+    var rawLoc = getBillLocation(ex);
     if (!rawLoc) return false;
     var loc = rawLoc.toLowerCase();
     // 1. CAP Mezzogiorno / Cassa del Mezzogiorno (Abruzzo 64-67, Puglia/Basilicata 70-76/85, Campania 80-84, Molise 86, Calabria 87-89, Sicilia 90-98, Sardegna 07-09, FR/LT 03-04)
@@ -4453,7 +4498,7 @@
       imposteLow = cLow * 0.012498;
       imposteHigh = cHigh * 0.012498;
     } else {
-      var sud = isSudGasZone();
+      var sud = isSudGasZone(ex);
       var accRates = sud ? [0.038, 0.135, 0.120, 0.150] : [0.044, 0.175, 0.170, 0.186];
       var addRates = [0.022, 0.030987, 0.030987, 0.030987];
       imposteLow = s1 * (accRates[0] + addRates[0]) + s2 * (accRates[1] + addRates[1]);
@@ -4463,7 +4508,9 @@
 
     var spesaNettoImposte = venditaTot + reteTot + oneriTot;
     var reteOneriImposte = reteTot + oneriTot + imposteTot;
-    var imponibileTot = Math.max(0, venditaTot + reteOneriImposte);
+    var rawImponibileGas = venditaTot + reteOneriImposte;
+    var bonusCappedZeroGas = rawImponibileGas < -0.005;
+    var imponibileTot = Math.max(0, rawImponibileGas);
 
     // 5. IVA Gas (domestico 10% su variabile <= 480 Smc, 22% su tutte le fisse + variabile > 480 Smc; se bonus fisso rende negativa la base 22%, compensa l'imponibile 10%)
     var iva10 = 0;
@@ -4496,7 +4543,8 @@
       iva_10: Math.round(iva10 * 100) / 100,
       iva_22: Math.round(iva22 * 100) / 100,
       iva_tot: Math.round(ivaTot * 100) / 100,
-      totale_annuo_ivato: Math.round(totaleIvato * 100) / 100
+      totale_annuo_ivato: Math.round(totaleIvato * 100) / 100,
+      bonus_capped_zero: bonusCappedZeroGas
     };
   }
 
@@ -4563,7 +4611,9 @@
     }
 
     var reteOneriImposte = reteTot + oneriTot + imposteTot;
-    var imponibileTot = Math.max(0, venditaTot + reteOneriImposte);
+    var rawImponibileLuce = venditaTot + reteOneriImposte;
+    var bonusCappedZeroLuce = rawImponibileLuce < -0.005;
+    var imponibileTot = Math.max(0, rawImponibileLuce);
     var ivaRate = nonDom ? (isNonDomesticReducedIva(ex) ? 0.10 : 0.22) : 0.10;
     var ivaTot = imponibileTot * ivaRate;
     var totaleIvato = imponibileTot + ivaTot;
@@ -4577,7 +4627,8 @@
       iva_tot: Math.round(ivaTot * 100) / 100,
       totale_annuo_ivato: Math.round(totaleIvato * 100) / 100,
       potenza_kw: kw,
-      dispacciamento_incluso: Boolean(addDispacciamento)
+      dispacciamento_incluso: Boolean(addDispacciamento),
+      bonus_capped_zero: bonusCappedZeroLuce
     };
   }
 
@@ -4642,6 +4693,8 @@
     ex.include_perdite_rete = (typeof ex.include_perdite_rete === 'boolean') ? ex.include_perdite_rete : null;
     ex.prezzo_include_dispacciamento = (typeof ex.prezzo_include_dispacciamento === 'boolean') ? ex.prezzo_include_dispacciamento : null;
     ex.iva_agevolata_10 = (typeof ex.iva_agevolata_10 === 'boolean') ? ex.iva_agevolata_10 : false;
+    var rawComune = (typeof ex.comune_fornitura === 'string') ? ex.comune_fornitura.trim() : '';
+    ex.comune_fornitura = (rawComune && !/^non\s+rilevat[oa]$/i.test(rawComune)) ? rawComune : null;
 
     if (ex.parametri_tecnici && typeof ex.parametri_tecnici === 'object') {
       ['coeff_c', 'pcs_p'].forEach(function(k) {
@@ -4726,9 +4779,40 @@
         }
       }
     }
+    // Fallback deterministico per Scenario 2 (Riferimento ARERA) se mancante o vuoto (es. record legacy o AI incompleta)
+    var isNonDomScen = isNonDomesticSupply(ex);
+    var s2AreraTitle = isNonDomScen
+      ? '2. Riferimento indicativo ARERA (parametro domestico)'
+      : '2. Riferimento Ufficiale ARERA (Vulnerabili)';
+    if (!(rawScen[1] && rawScen[1].isManualOverride) && consumoAnnuo !== null && consumoAnnuo >= 0) {
+      var s2RawP = rawScen[1] ? parseFlexibleNumber(rawScen[1].prezzo_unitario_applicato) : NaN;
+      if (!rawScen[1] || typeof rawScen[1] !== 'object' || isNaN(s2RawP) || s2RawP <= 0) {
+        if (isGas) {
+          rawScen[1] = {
+            nome: s2AreraTitle,
+            dettaglio_tariffa: 'ARERA Tutela Vulnerabilità Gas (' + (OFFICIAL_REF.meseChiusoRif || 'att.') + '): ' + formatNum(OFFICIAL_REF.gas.quotaConsumiVulnNov2026, 4) + ' €/Smc + QVD ' + formatEur(OFFICIAL_REF.gas.qvdFissaVulnAnno) + '/anno',
+            prezzo_unitario_applicato: OFFICIAL_REF.gas.quotaConsumiVulnNov2026,
+            prezzo_include_perdite: null,
+            quota_fissa_annua_applicata: OFFICIAL_REF.gas.qvdFissaVulnAnno,
+            rete_oneri_accise_netto: 0
+          };
+        } else {
+          rawScen[1] = {
+            nome: s2AreraTitle,
+            dettaglio_tariffa: 'ARERA/GME PUN (' + (OFFICIAL_REF.meseChiusoRif || 'att.') + '): ' + formatNum(OFFICIAL_REF.luce.punNov2026LordoPerdite, 4) + ' €/kWh (lordo perdite 10%) + PCV ' + formatEur(OFFICIAL_REF.luce.pcvVulnAnno) + '/anno',
+            prezzo_unitario_applicato: OFFICIAL_REF.luce.punNov2026LordoPerdite,
+            prezzo_include_perdite: true,
+            dispacciamento_applicato: true,
+            quota_fissa_annua_applicata: OFFICIAL_REF.luce.pcvVulnAnno,
+            rete_oneri_accise_netto: 0
+          };
+        }
+      } else if (isNonDomScen) {
+        rawScen[1].nome = s2AreraTitle;
+      }
+    }
     // Popola Scenario 3 (Miglior Variabile) e Scenario 4 (Miglior Fisso) con le migliori offerte reali da Open Data ARERA (Domestico o Impresa/Altri Usi)
     var ml = OFFICIAL_REF.mercatoLibero || {};
-    var isNonDomScen = isNonDomesticSupply(ex);
     var varPool = isNonDomScen
       ? (isGas ? ((Array.isArray(ml.gasVarBizPool) && ml.gasVarBizPool.length) ? ml.gasVarBizPool : (ml.gasVarTop3 || [])) : ((Array.isArray(ml.luceVarBizPool) && ml.luceVarBizPool.length) ? ml.luceVarBizPool : (ml.luceVarTop3 || [])))
       : (isGas ? ((Array.isArray(ml.gasVarPool) && ml.gasVarPool.length) ? ml.gasVarPool : (ml.gasVarTop3 || [])) : ((Array.isArray(ml.luceVarPool) && ml.luceVarPool.length) ? ml.luceVarPool : (ml.luceVarTop3 || [])));
@@ -4850,6 +4934,7 @@
           iva_22: gb.iva_22,
           iva_stimata: gb.iva_tot,
           totale_annuo_ivato: gb.totale_annuo_ivato,
+          bonus_capped_zero: Boolean(gb.bonus_capped_zero),
           differenza_vs_bolletta: 0,
           isManualOverride: Boolean(s.isManualOverride)
         };
@@ -4882,6 +4967,7 @@
           rete_oneri_accise_netto: lb.rete_oneri_accise_netto,
           iva_stimata: lb.iva_tot,
           totale_annuo_ivato: lb.totale_annuo_ivato,
+          bonus_capped_zero: Boolean(lb.bonus_capped_zero),
           differenza_vs_bolletta: 0,
           isManualOverride: Boolean(s.isManualOverride)
         };
@@ -4948,6 +5034,23 @@
     }
 
     mk.scenari_annui = built;
+
+    // Giudizio "Vs ARERA" e sovrapprezzo del periodo DETERMINISTICI (Scenario 1 vs Scenario 2, stesse regole IVA/rete/oneri):
+    // così badge, semaforo del Verdetto, icona in Archivio e "Sovrapprezzo stimato" coincidono sempre con i numeri del grafico 12 mesi
+    var s1TotJ = parseFlexibleNumber(built[0].totale_annuo_ivato);
+    var s2TotJ = parseFlexibleNumber(built[1] && built[1].totale_annuo_ivato);
+    if (consumoAnnuo !== null && consumoAnnuo >= 0 && !isNaN(s1TotJ) && !isNaN(s2TotJ) && s1TotJ > 0 && s2TotJ > 0) {
+      var pctVsArera = (s1TotJ - s2TotJ) / s2TotJ * 100;
+      mk.scostamento_vs_arera_pct = Math.round(pctVsArera * 10) / 10;
+      mk.giudizio_congruita = pctVsArera > 12 ? 'Fuori mercato' : (pctVsArera > 3 ? 'Leggermente superiore' : 'In linea');
+      var consPer = parseFlexibleNumber(ex.consumo_fatturato);
+      if (!isNaN(consPer) && consPer > 0 && consumoAnnuo > 0) {
+        mk.stima_sovrapprezzo_periodo = Math.round(Math.max(0, s1TotJ - s2TotJ) * (consPer / consumoAnnuo) * 100) / 100;
+      }
+    } else {
+      mk.scostamento_vs_arera_pct = null;
+      mk.giudizio_congruita = 'N/D';
+    }
     return mk;
   }
 
@@ -5226,6 +5329,7 @@
         '  "fornitore": "string",\n' +
         '  "offerta": "string",\n' +
         '  "tipologia_cliente": "Domestico residente | Domestico non residente | Altri usi / Non domestico | Condominio | Non rilevato",\n' +
+        '  "comune_fornitura": "SOLO Comune (PR) e/o CAP della fornitura se leggibile, senza via né civico (es. Modena (MO) 41121), altrimenti null",\n' +
         '  "mercato": "Mercato Libero | Servizio a Tutele Graduali (STG) | Tutela Vulnerabili | Non rilevato",\n' +
         '  "scadenza_condizioni": "string",\n' +
         '  "periodo_inizio": "YYYY-MM-DD o testo",\n' +
@@ -5306,6 +5410,7 @@
 
   // --- RESET PANNELLI INTERATTIVI AL CAMBIO REPORT ---
   function resetInteractiveReportInputs(ex, mk) {
+    window.simOfferIncludesDisp = false;
     var ovBox = document.getElementById('overrideBox');
     if (ovBox) ovBox.style.display = 'none';
     ['ovHistVal', 'ovScen2Price', 'ovScen2Fixed', 'ovScen3Price', 'ovScen3Fixed', 'ovScen4Price', 'ovScen4Fixed', 'ovRefLabel', 'simUnitPrice', 'simFixedMonth', 'simBonusYear'].forEach(function(id) {
@@ -5449,12 +5554,19 @@
       pEl.value = formatNum(luceVarP, 5);
       fEl.value = formatNum(ml.luceVarMin.quotaFissaAnno / 12, 2);
       setBonus(ml.luceVarMin);
-      if (lEl) lEl.checked = !ml.luceVarMin.includePerdite;
+      // Come Top 3 e Scenario 3: le variabili indicizzate PUN + spread vanno sempre lorde perdite (×1,10)
+      var luceVarIsIdx = ml.luceVarMin && ml.luceVarMin.spread != null && !isNaN(parseFlexibleNumber(ml.luceVarMin.spread));
+      if (lEl) lEl.checked = luceVarIsIdx || !ml.luceVarMin.includePerdite;
+      window.simOfferIncludesDisp = Boolean(ml.luceVarMin && ml.luceVarMin.includeDisp);
     } else if (presetKey === 'luce_fix_min') {
       pEl.value = formatNum(ml.luceFixMin.prezzoNetto, 4);
       fEl.value = formatNum(ml.luceFixMin.quotaFissaAnno / 12, 2);
       setBonus(ml.luceFixMin);
       if (lEl) lEl.checked = !ml.luceFixMin.includePerdite;
+      window.simOfferIncludesDisp = Boolean(ml.luceFixMin && ml.luceFixMin.includeDisp);
+    }
+    if (presetKey === 'luce_stg' || presetKey === 'luce_vuln' || presetKey.indexOf('gas_') === 0) {
+      window.simOfferIncludesDisp = false;
     }
     window.runOfferSimulator();
   };
@@ -5542,15 +5654,23 @@
       if (d < minDiff) { minDiff = d; bestScen = s; }
     });
 
+    var hasValidConsumption = mk.consumo_annuo_usato != null && !isNaN(parseFlexibleNumber(mk.consumo_annuo_usato)) && parseFlexibleNumber(mk.consumo_annuo_usato) >= 0;
+    var isNonDomV = isNonDomesticSupply(ex);
     var isOutOfMarketArera = giudLow.indexOf('fuori') !== -1;
     var isSlightlyHighArera = giudLow.indexOf('superiore') !== -1;
 
-    if (isOutOfMarketArera) {
+    if (!hasValidConsumption) {
+      vCard.className = 'verdict-card warn';
+      vTitle.textContent = '⚪ Consumo non disponibile — proiezione 12 mesi non calcolabile';
+    } else if (isOutOfMarketArera && !isNonDomV) {
       vCard.className = 'verdict-card danger';
       vTitle.textContent = '🔴 Tariffa cara rispetto ad ARERA — conviene cambiare';
     } else if (minDiff <= -150) {
       vCard.className = 'verdict-card warn';
       vTitle.textContent = '🟠 Puoi risparmiare molto cambiando tariffa';
+    } else if (isOutOfMarketArera && isNonDomV) {
+      vCard.className = 'verdict-card warn';
+      vTitle.textContent = '🟡 Sopra il riferimento indicativo ARERA — confronta le offerte Impresa';
     } else if (isSlightlyHighArera || minDiff <= -50) {
       vCard.className = 'verdict-card warn';
       vTitle.textContent = '🟡 Tariffa migliorabile — valuta le alternative';
@@ -5558,7 +5678,11 @@
       vCard.className = 'verdict-card ok';
       vTitle.textContent = '🟢 Tariffa in linea o conveniente — puoi tenerla';
     }
-    if (minDiff < -10) {
+    if (!hasValidConsumption) {
+      vSaving.style.display = 'block';
+      vSaving.style.color = 'var(--muted)';
+      vSaving.textContent = 'Consumo non rilevato in bolletta';
+    } else if (minDiff < -10) {
       vSaving.style.display = 'block';
       vSaving.style.color = 'var(--ok)';
       vSaving.textContent = 'Risparmio stimato: ' + formatEur(Math.abs(minDiff)) + '/anno';
@@ -5570,11 +5694,16 @@
 
     // Costruisce la radiografia completa dei fattori negoziabili (Prezzo a consumo + Canone fisso + Confronto migliore offerta)
     var areraScen = scenari[1] || {};
+    var billScen = scenari[0] || {};
+    var dispUnitV = 0.016776;
     var areraVarRef = parseFlexibleNumber(areraScen.prezzo_unitario_applicato);
     if (isNaN(areraVarRef) || areraVarRef <= 0) {
       areraVarRef = isGasV ? OFFICIAL_REF.gas.quotaConsumiVulnNov2026 : OFFICIAL_REF.luce.punNov2026LordoPerdite;
     }
-    var areraFixRef = isGasV ? OFFICIAL_REF.gas.qvdFissaVulnAnno : OFFICIAL_REF.luce.pcvVulnAnno;
+    // Stesse ipotesi usate nel grafico 12 mesi: prezzo lordo perdite + dispacciamento (se lo scenario lo aggiunge a parte)
+    if (!isGasV && areraScen.dispacciamento_applicato === true) areraVarRef += dispUnitV;
+    var areraFixParsed = parseFlexibleNumber(areraScen.quota_fissa_annua_applicata);
+    var areraFixRef = !isNaN(areraFixParsed) ? areraFixParsed : (isGasV ? OFFICIAL_REF.gas.qvdFissaVulnAnno : OFFICIAL_REF.luce.pcvVulnAnno);
     var billVarPrice = parseFlexibleNumber(ex.prezzo_materia_prima_unitario);
     var billFixAnnual = ex.quota_fissa_vendita_mensile != null ? (ex.quota_fissa_vendita_mensile * 12) : null;
 
@@ -5582,16 +5711,21 @@
     if (!isNaN(billVarPrice) && billVarPrice > 0) {
       var addedLossesForCompare = (!isGasV && ex.include_perdite_rete === false);
       var billVarComparable = addedLossesForCompare ? (billVarPrice * 1.10) : billVarPrice;
+      var addedDispForCompare = (!isGasV && billScen.dispacciamento_applicato === true);
+      if (addedDispForCompare) billVarComparable += dispUnitV;
       var diffVarUnit = billVarComparable - areraVarRef;
       var pctVar = areraVarRef > 0 ? (diffVarUnit / areraVarRef * 100) : 0;
       var verdictVar = pctVar > 12 ? '🔴 caro' : (pctVar > 4 ? '🟡 leggermente sopra ARERA' : '✅ congruo vs ARERA');
       var rifMeseLbl = escapeHtml(mk.mese_riferimento_proiezione || OFFICIAL_REF.meseChiusoRif || 'att.');
+      var compareNotes = [];
+      if (addedLossesForCompare) compareNotes.push('+10% perdite su ' + formatNum(billVarPrice, 4));
+      if (!isGasV) compareNotes.push('dispacciamento incluso in entrambi');
       lineVar = '<strong>• Prezzo a consumo (materia prima):</strong> ' +
         formatNum(billVarComparable, 4) + ' €/' + escapeHtml(unit) +
-        (addedLossesForCompare ? ' <small style="color:var(--muted);">(lordo perdite 10% su ' + formatNum(billVarPrice, 4) + ')</small>' : '') +
         ' vs ARERA (' + rifMeseLbl + ') ' + formatNum(areraVarRef, 4) + ' €/' + escapeHtml(unit) +
         ' (' + (diffVarUnit >= 0 ? '+' : '') + formatNum(diffVarUnit, 4) + ' €/' + escapeHtml(unit) + ', ' +
-        (pctVar >= 0 ? '+' : '') + formatNum(pctVar, 1) + '% → <strong>' + verdictVar + '</strong>).';
+        (pctVar >= 0 ? '+' : '') + formatNum(pctVar, 1) + '% → <strong>' + verdictVar + '</strong>).' +
+        (compareNotes.length ? ' <small style="color:var(--muted);">(' + escapeHtml(compareNotes.join('; ')) + ')</small>' : '');
     } else {
       lineVar = '<strong>• Prezzo a consumo (materia prima):</strong> non scorporabile dal documento (verifica la sezione Congruità qui sotto).';
     }
@@ -5654,6 +5788,7 @@
       { l: 'Tipologia Mercato', v: ex.mercato || 'Non rilevato' },
       { l: 'Scadenza Condizioni Economiche', v: ex.scadenza_condizioni || 'Non rilevata' },
       { l: 'Periodo Fatturato', v: (ex.periodo_inizio || '?') + ' → ' + (ex.periodo_fine || '?') + (!isNaN(inferredDays) ? ' (' + inferredDays + ' gg)' : '') },
+      { l: 'Comune Fornitura', v: getBillLocation(ex) || 'Non impostato' },
       { l: 'Tipo Lettura', v: ex.tipo_lettura || 'Non rilevato' },
       { l: 'Consumo Annuo', v: ex.consumo_annuo != null ? formatNum(ex.consumo_annuo, 0) + ' ' + unit : 'Stimato: ' + formatNum(mk.consumo_annuo_usato, 0) + ' ' + unit },
       { l: 'Parametri Tecnici', v: techStr.length ? techStr.join(' • ') : 'Standard / Non rilevati' }
@@ -5771,22 +5906,27 @@
 
     // 4. Congruità Storica
     var badge = document.getElementById('repCongruityBadge');
-    var giud = (mk.giudizio_congruita || 'In linea');
-    badge.textContent = 'Vs ARERA: ' + giud.toUpperCase();
+    var giud = (mk.giudizio_congruita || 'N/D');
+    var giudLowBadge = giud.toLowerCase();
+    var areraBadgePrefix = isNonDomesticSupply(ex) ? 'Vs ARERA (ind.): ' : 'Vs ARERA: ';
+    badge.textContent = areraBadgePrefix + giud.toUpperCase();
     badge.className = 'badge ' + (
-      giud.toLowerCase().indexOf('fuori') !== -1 ? 'badge-danger' :
-      giud.toLowerCase().indexOf('superiore') !== -1 ? 'badge-warn' : 'badge-ok'
+      giudLowBadge === 'n/d' ? 'badge-info' :
+      giudLowBadge.indexOf('fuori') !== -1 ? (isNonDomesticSupply(ex) ? 'badge-warn' : 'badge-danger') :
+      giudLowBadge.indexOf('superiore') !== -1 ? 'badge-warn' : 'badge-ok'
     );
 
     var sovra = parseFlexibleNumber(mk.stima_sovrapprezzo_periodo) || 0;
     var isGasRep = isGasSupply(ex);
-    var refFixedAnnual = isGasRep ? OFFICIAL_REF.gas.qvdFissaVulnAnno : OFFICIAL_REF.luce.pcvVulnAnno;
+    var refFixScen2 = parseFlexibleNumber(mk.scenari_annui && mk.scenari_annui[1] && mk.scenari_annui[1].quota_fissa_annua_applicata);
+    var refFixedAnnual = !isNaN(refFixScen2) ? refFixScen2 : (isGasRep ? OFFICIAL_REF.gas.qvdFissaVulnAnno : OFFICIAL_REF.luce.pcvVulnAnno);
     var billFixedAnnual = ex.quota_fissa_vendita_mensile != null ? (ex.quota_fissa_vendita_mensile * 12) : null;
     var fixedVerdictStr = 'Non esposto in bolletta';
     if (billFixedAnnual !== null) {
       var diffFix = billFixedAnnual - refFixedAnnual;
+      // Stesse soglie del Verdetto Esecutivo (>35 caro, >15 leggermente alto)
       fixedVerdictStr = formatEur(billFixedAnnual) + '/anno vs ARERA ' + formatEur(refFixedAnnual) + '/anno (' +
-        (diffFix > 15 ? '⚠️ +' + formatEur(diffFix) + '/anno più caro' : (diffFix < -10 ? '✅ più conveniente' : '✅ in linea')) + ')';
+        (diffFix > 35 ? '🔴 +' + formatEur(diffFix) + '/anno più caro' : (diffFix > 15 ? '🟡 +' + formatEur(diffFix) + '/anno leggermente alto' : (diffFix < -10 ? '✅ più conveniente' : '✅ in linea'))) + ')';
     }
     var varVerdictStr = ex.prezzo_materia_prima_unitario != null
       ? (formatNum(ex.prezzo_materia_prima_unitario, 4) + ' €/' + unit + ' (escluso canone fisso)')
@@ -5797,13 +5937,23 @@
       '<div class="info-item"><span>2. Canone Fisso del Fornitore (valutato a parte)</span><strong>' + escapeHtml(fixedVerdictStr) + '</strong></div>' +
       '<div class="info-item"><span>Riferimento Ufficiale del Periodo</span><strong>' + escapeHtml(mk.indice_storico_nome || 'ARERA / GME') + ': ' + escapeHtml(mk.indice_storico_valore || 'N/D') + '</strong></div>' +
       '<div class="info-item"><span>Sovrapprezzo Stimato nel Periodo</span><strong>' + (sovra > 0.5 ? '+' + formatEur(sovra) + ' rispetto al riferimento ufficiale' : 'Allineato o inferiore al riferimento ufficiale') + '</strong></div>';
-    document.getElementById('repCongruityText').textContent = mk.spiegazione_congruita || '';
+    var scostTxt = '';
+    if (mk.scostamento_vs_arera_pct != null && !isNaN(parseFlexibleNumber(mk.scostamento_vs_arera_pct))) {
+      var scP = parseFlexibleNumber(mk.scostamento_vs_arera_pct);
+      scostTxt = 'Calcolo Bollette Pro (stesse regole IVA, rete, oneri e imposte del grafico 12 mesi): la spesa annua ai prezzi di questa bolletta è ' +
+        (scP >= 0 ? '+' : '') + formatNum(scP, 1) + '% rispetto al ' + (isNonDomesticSupply(ex) ? 'riferimento indicativo ARERA (parametro domestico)' : 'Riferimento ARERA') +
+        ' → ' + (mk.giudizio_congruita || 'In linea') + '. ';
+    }
+    document.getElementById('repCongruityText').textContent = scostTxt + (mk.spiegazione_congruita || '');
 
     // 5. Proiezione Costi Futuri
     document.getElementById('repRefPeriodBadge').textContent = mk.mese_riferimento_proiezione || ('Rif. ' + OFFICIAL_REF.meseChiusoRif);
 
     var annualWarnEl = document.getElementById('repAnnualWarn');
-    if (mk.consumo_annuo_stimato) {
+    if (!hasValidConsumption) {
+      annualWarnEl.style.display = 'block';
+      annualWarnEl.textContent = '⚠️ Consumo non disponibile in bolletta (né consumo annuo né consumo del periodo): impossibile calcolare la proiezione 12 mesi e il risparmio annuo.';
+    } else if (mk.consumo_annuo_stimato) {
       annualWarnEl.style.display = 'block';
       annualWarnEl.textContent = '⚠️ Consumo annuo non esposto in bolletta: il valore di ' + formatNum(mk.consumo_annuo_usato, 0) + ' ' + unit + '/anno è stato stimato su base annua' +
         (mk.giorni_base_annualizzazione ? ' proporzionando i ' + mk.giorni_base_annualizzazione + ' giorni fatturati' : '') +
@@ -5874,10 +6024,11 @@
       ? (isNonDomesticReducedIva(ex) ? 'IVA utenza non domestica agevolata calcolata al 10%' : 'IVA utenza non domestica/condominio calcolata al 22%')
       : (isGasSupply(ex) ? 'IVA gas calcolata al 22% sulle quote fisse e al 10% sui consumi fino a 480 Smc + 22% eccedenza' : 'IVA domestica calcolata al 10%');
 
-    document.getElementById('repProjIntro').textContent =
-      'Come è calcolato ogni totale (su ' + formatNum(mk.consumo_annuo_usato, 0) + ' ' + unit + '/anno): ' +
-      'Materia prima (consumo × prezzo unitario + canone fisso annuo) + Rete, oneri e accise (identici in tutti e 4 gli scenari) + ' +
-      ivaRuleNote + '.' + histNote;
+    document.getElementById('repProjIntro').textContent = hasValidConsumption
+      ? ('Come è calcolato ogni totale (su ' + formatNum(mk.consumo_annuo_usato, 0) + ' ' + unit + '/anno): ' +
+         'Materia prima (consumo × prezzo unitario + canone fisso annuo) + Rete, oneri e accise (identici in tutti e 4 gli scenari) + ' +
+         ivaRuleNote + '.' + histNote)
+      : ('Proiezione 12 mesi non calcolabile: nessun consumo annuo o del periodo disponibile in bolletta.' + histNote);
 
     function getScenarioDisplayName(s, idx) {
       var rawName = String((s && s.nome) || '');
@@ -5943,6 +6094,9 @@
           ? ' (10%: ' + formatEur(s.iva_10) + ' • 22%: ' + formatEur(s.iva_22) + ')'
           : '';
         subFormula.push('IVA ' + formatEur(s.iva_stimata) + ivaBreak);
+        if (s.bonus_capped_zero) {
+          subFormula.push('bonus 1° anno superiore ai costi: totale azzerato a 0,00 €');
+        }
       } else {
         if (!isNaN(pApp) && pApp > 0 && !isNaN(consUsed) && consUsed > 0) {
           subFormula.push('Consumo (' + formatNum(consUsed, 0) + ' ' + unit + ' × ' + formatNum(pApp, 4) + ' €/' + unit + ')');
@@ -5963,7 +6117,7 @@
     document.getElementById('repProjNotes').textContent = mk.note_metodologiche_proiezione || '';
 
     renderTop3PersonalizedCard(ex, mk);
-    renderOfficialRefBox(ex);
+    renderOfficialRefBox(ex, mk);
     var srcBox = document.getElementById('repSourcesBox');
     var srcList = document.getElementById('repSourcesList');
     var rawSources = Array.isArray(mk && mk.grounding_sources) ? mk.grounding_sources : [];
@@ -6115,7 +6269,7 @@
     if (isGasSupply(ex)) {
       nuovoTotale = computeAreraGasBreakdown(consumoAnnuo, effectiveUnitPrice, fixedAnnual, ex).totale_annuo_ivato;
     } else if (isElectricitySupply(ex)) {
-      nuovoTotale = computeAreraLuceBreakdown(consumoAnnuo, effectiveUnitPrice, fixedAnnual, ex, true).totale_annuo_ivato;
+      nuovoTotale = computeAreraLuceBreakdown(consumoAnnuo, effectiveUnitPrice, fixedAnnual, ex, !window.simOfferIncludesDisp).totale_annuo_ivato;
     } else {
       var matPrimaNuova = (consumoAnnuo * effectiveUnitPrice) + fixedAnnual;
       var reteOneri = parseFlexibleNumber(scen1.rete_oneri_accise_netto) || 0;
@@ -6157,6 +6311,20 @@
     if (!currentReport || !currentReport.extracted || !currentReport.market) return;
     currentReport.extracted.iva_agevolata_10 = Boolean(useIva10);
     currentReport.market = normalizeScenariosMath(currentReport.extracted, currentReport.market);
+    currentReport.updatedAt = new Date().toISOString();
+    await saveAnalysisToDB(currentReport);
+    await loadHistoryList();
+    await renderReport(currentReport);
+  };
+
+  window.editBillLocation = async function() {
+    if (!currentReport || !currentReport.extracted) return;
+    var curr = getBillLocation(currentReport.extracted);
+    var ans = prompt('Inserisci il Comune (PR) o CAP di questa bolletta (senza via/civico).\nLascia vuoto per usare il Comune predefinito nelle Impostazioni:', curr);
+    if (ans === null) return;
+    var cleaned = ans.trim();
+    currentReport.extracted.comune_fornitura = cleaned ? cleaned : null;
+    currentReport.market = normalizeScenariosMath(currentReport.extracted, currentReport.market || {});
     currentReport.updatedAt = new Date().toISOString();
     await saveAnalysisToDB(currentReport);
     await loadHistoryList();
@@ -6277,16 +6445,7 @@
     mk = currentReport.market;
     scenari = mk.scenari_annui || [];
 
-    if (anyScenRecalculated) {
-      var minDiffNow = 0;
-      for (var sc = 1; sc < scenari.length; sc++) {
-        var dSc = parseFlexibleNumber(scenari[sc].differenza_vs_bolletta) || 0;
-        if (dSc < minDiffNow) minDiffNow = dSc;
-      }
-      if (minDiffNow <= -150) mk.giudizio_congruita = 'Fuori mercato';
-      else if (minDiffNow <= -50) mk.giudizio_congruita = 'Leggermente superiore';
-      else mk.giudizio_congruita = 'In linea';
-    }
+    // Il giudizio "Vs ARERA" è ora ricalcolato in modo deterministico da normalizeScenariosMath (Scenario 1 vs Scenario 2)
 
     currentReport.updatedAt = new Date().toISOString();
 
@@ -6375,7 +6534,15 @@
   };
 
   async function loadHistoryList() {
-    var allList = await getAllFromDB();
+    var rawAllList = await getAllFromDB();
+    // Normalizza ogni record con la stessa pipeline del Report (così Archivio, riepilogo e pallini coincidono sempre col Report)
+    var allList = rawAllList.map(function(item) {
+      if (!item || typeof item !== 'object') return item;
+      var cloned = Object.assign({}, item);
+      cloned.extracted = normalizeExtractedData(Object.assign({}, item.extracted || {}));
+      cloned.market = normalizeScenariosMath(cloned.extracted, Object.assign({}, item.market || {}));
+      return cloned;
+    });
     var list = allList.filter(function(item) {
       var ex = (item && item.extracted) || {};
       if (historyFilter === 'luce') return isElectricitySupply(ex);
@@ -6426,8 +6593,8 @@
       var unit = ex.unita || (isGasSupply(ex) ? 'Smc' : 'kWh');
       var dt = formatDateIt(item.createdAt);
       var updStr = item.updatedAt ? ' • Agg. ' + formatDateIt(item.updatedAt) : '';
-      var g = (mk.giudizio_congruita || 'In linea').toLowerCase();
-      var gIcon = g.indexOf('fuori') !== -1 ? '🔴' : (g.indexOf('superiore') !== -1 ? '🟡' : '🟢');
+      var g = (mk.giudizio_congruita || 'N/D').toLowerCase();
+      var gIcon = g === 'n/d' ? '⚪' : (g.indexOf('fuori') !== -1 ? (isNonDomesticSupply(ex) ? '🟡' : '🔴') : (g.indexOf('superiore') !== -1 ? '🟡' : '🟢'));
       var supplyIcon = isGasSupply(ex) ? '🔥' : '⚡';
       var avgNum = parseFlexibleNumber(ex.prezzo_medio_finito);
       var unitPriceStr = (!isNaN(avgNum) && avgNum > 0) ? (formatNum(avgNum, 4) + ' €/' + unit) : 'N/A';
@@ -6459,6 +6626,9 @@
     var found = list.find(function(x) { return String(x.id) === String(id); });
     if (found) {
       await renderReport(found);
+      // Persiste su IndexedDB il record normalizzato così anche i campi salvati restano allineati
+      try { await saveAnalysisToDB(found); } catch (e) {}
+      loadHistoryList().catch(function() {});
       switchView('report');
     }
   };
