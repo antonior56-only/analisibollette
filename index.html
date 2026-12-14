@@ -6173,20 +6173,51 @@
     }).join('');
   }
 
+  function normalizeLocationKey(raw) {
+    var s = String(raw || '').toLowerCase().trim();
+    if (!s || /^non\s+rilevat[oa]$/.test(s)) return '';
+    // Estrae il nome del comune rimuovendo CAP (5 cifre), sigle provincia tra parentesi o finali e punteggiatura
+    var cleaned = s
+      .replace(/\b\d{5}\b/g, ' ')
+      .replace(/\(\s*[a-z]{2}\s*\)/g, ' ')
+      .replace(/[,;/\-]+/g, ' ')
+      .replace(/\s+[a-z]{2}\s*$/, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return cleaned || s.replace(/\s+/g, ' ').trim();
+  }
+
   async function renderHistoryTrendBanner(currentRec) {
     var box = document.getElementById('repHistoryTrend');
     if (!box) return;
     try {
-      var currAvg = parseFlexibleNumber(currentRec.extracted.prezzo_medio_finito);
+      var currEx = currentRec.extracted || {};
+      var currAvg = parseFlexibleNumber(currEx.prezzo_medio_finito);
       if (isNaN(currAvg) || currAvg <= 0) {
         box.style.display = 'none';
         return;
       }
+      var currIsGas = isGasSupply(currEx);
+      var currIsNonDom = isNonDomesticSupply(currEx);
+      var currLocRaw = getBillLocation(currEx);
+      var currLocKey = normalizeLocationKey(currLocRaw);
+
       var all = await getAllFromDB();
-      var sameType = all.filter(function(r) {
-        if (!r || String(r.id) === String(currentRec.id) || !r.extracted) return false;
-        var p = parseFlexibleNumber(r.extracted.prezzo_medio_finito);
-        return r.extracted.fornitura === currentRec.extracted.fornitura && !isNaN(p) && p > 0;
+      var sameType = all.map(function(r) {
+        if (!r || String(r.id) === String(currentRec.id) || !r.extracted) return null;
+        var normEx = normalizeExtractedData(Object.assign({}, r.extracted));
+        return { id: r.id, extracted: normEx };
+      }).filter(function(r) {
+        if (!r || !r.extracted) return false;
+        var rEx = r.extracted;
+        var p = parseFlexibleNumber(rEx.prezzo_medio_finito);
+        if (isNaN(p) || p <= 0) return false;
+        if (isGasSupply(rEx) !== currIsGas) return false;
+        if (isNonDomesticSupply(rEx) !== currIsNonDom) return false;
+        var rLocKey = normalizeLocationKey(getBillLocation(rEx));
+        // Richiede lo stesso Comune (se il Comune manca su una delle due bollette non confronta)
+        if (!currLocKey || !rLocKey || currLocKey !== rLocKey) return false;
+        return true;
       });
       if (sameType.length === 0) {
         box.style.display = 'none';
@@ -6195,9 +6226,10 @@
       var sumAvg = sameType.reduce(function(acc, r) { return acc + parseFlexibleNumber(r.extracted.prezzo_medio_finito); }, 0);
       var histAvg = sumAvg / sameType.length;
       var diffPct = histAvg > 0 ? ((currAvg - histAvg) / histAvg * 100) : 0;
-      var unit = currentRec.extracted.unita || 'u';
+      var unit = currEx.unita || 'u';
+      var tipLbl = currIsNonDom ? 'Altri Usi / Impresa' : 'Domestico';
       box.style.display = 'block';
-      box.innerHTML = '📈 <strong>Confronto col tuo Archivio (' + sameType.length + ' bollett' + (sameType.length === 1 ? 'a precedente' : 'e precedenti') + ' ' + escapeHtml(currentRec.extracted.fornitura) + '):</strong> ' +
+      box.innerHTML = '📈 <strong>Confronto col tuo Archivio (' + sameType.length + ' bollett' + (sameType.length === 1 ? 'a precedente' : 'e precedenti') + ' ' + escapeHtml(currEx.fornitura) + ' • ' + escapeHtml(tipLbl) + ' • ' + escapeHtml(currLocRaw) + '):</strong> ' +
         'prezzo medio finito storico <strong>' + formatNum(histAvg, 4) + ' €/' + escapeHtml(unit) + '</strong> → questa bolletta: <strong>' +
         formatNum(currAvg, 4) + ' €/' + escapeHtml(unit) + ' (' + (diffPct >= 0 ? '+' : '') + formatNum(diffPct, 1) + '%)</strong>.';
     } catch (e) {

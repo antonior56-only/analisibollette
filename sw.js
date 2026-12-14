@@ -1,5 +1,5 @@
 // Bollette Pro — Service Worker PWA con notifica aggiornamento e chiavi cache normalizzate
-const CACHE_NAME = 'bollette-pro-pwa-v5';
+const CACHE_NAME = 'bollette-pro-pwa-v6';
 const CORE_ASSETS = [
   './',
   './index.html',
