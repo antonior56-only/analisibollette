@@ -1059,7 +1059,10 @@
       <div class="card" id="repTop3PersonalCard">
         <div class="card-title">
           <span id="repTop3Title">🏆 Le 3 migliori offerte per i tuoi consumi</span>
-          <button type="button" class="btn btn-accent btn-sm btn-refresh-ref no-print" style="padding:4px 10px; font-size:0.74rem;" onclick="refreshMarketBenchmarks()">🔄 Aggiorna Listini (Live)</button>
+          <div class="no-print" style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" style="padding:4px 10px; font-size:0.74rem; width:auto;" onclick="editBillLocation()">📍 Comune bolletta</button>
+            <button type="button" class="btn btn-accent btn-sm btn-refresh-ref" style="padding:4px 10px; font-size:0.74rem; width:auto;" onclick="refreshMarketBenchmarks()">🔄 Aggiorna Listini (Live)</button>
+          </div>
         </div>
         <div id="reportRefStatus" class="no-print" style="display:none; font-size:0.78rem; margin-bottom:8px; padding:6px 9px; border-radius:7px;"></div>
         <div id="repTop3PersonalBody"></div>
@@ -3945,8 +3948,8 @@
     var modeToggleHtml =
       '<div class="no-print" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:8px;">' +
         '<span style="font-size:0.72rem; color:var(--muted); font-weight:700;">Base Variabile:</span>' +
-        '<button type="button" class="btn btn-sm ' + (varMode === 'forward' ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 8px; font-size:0.71rem;" onclick="setVariableCalcMode(\'forward\')">📈 Forward ARERA (4 trim.)</button>' +
-        '<button type="button" class="btn btn-sm ' + (varMode === 'spot' ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 8px; font-size:0.71rem;" onclick="setVariableCalcMode(\'spot\')">📅 Indice reale (' + escapeHtml(OFFICIAL_REF.meseChiusoRif || 'Nov. 2026') + ')</button>' +
+        '<button type="button" class="btn btn-sm ' + (varMode === 'forward' ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 8px; font-size:0.71rem; width:auto;" onclick="setVariableCalcMode(\'forward\')">📈 Forward ARERA (4 trim.)</button>' +
+        '<button type="button" class="btn btn-sm ' + (varMode === 'spot' ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 8px; font-size:0.71rem; width:auto;" onclick="setVariableCalcMode(\'spot\')">📅 Indice reale (' + escapeHtml(OFFICIAL_REF.meseChiusoRif || 'Nov. 2026') + ')</button>' +
       '</div>';
     var varColHtml = buildColumnHtml('📉 Top 3 Prezzo Variabile (' + idxName + ')', varKey);
     var formulaNote = isGas
@@ -5390,6 +5393,12 @@
       if (optIva10El && optIva10El.checked) {
         extracted.iva_agevolata_10 = true;
       }
+      // Congela il Comune attivo al momento dell'analisi se non estratto dalla bolletta (es. oscurato per privacy),
+      // così cambiare il Comune in Impostazioni in futuro non altera le bollette già analizzate in Archivio
+      if (!extracted.comune_fornitura) {
+        var activeLocAtAnalysis = (typeof getUserLocation === 'function' ? (getUserLocation() || '') : '').trim();
+        if (activeLocAtAnalysis) extracted.comune_fornitura = activeLocAtAnalysis;
+      }
 
       document.getElementById('loaderTitle').textContent = 'Fase 2/2 — Verifica ultimi indici ufficiali ARERA / GME e proiezioni...';
       document.getElementById('loaderSub').textContent = 'Confronto con valori ufficiali ARERA (CMEM,m / QVD / PCV / STG) e PUN Index GME';
@@ -6023,8 +6032,8 @@
         nonDomIvaBar.style.display = 'flex';
         nonDomIvaBar.innerHTML =
           '<span style="font-size:0.75rem; color:var(--muted); font-weight:700;">🏢 IVA utenza non domestica:</span>' +
-          '<button type="button" class="btn btn-sm ' + (!useIva10 ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 9px; font-size:0.72rem;" onclick="setNonDomesticIva10(false)">IVA 22% (ordinaria)</button>' +
-          '<button type="button" class="btn btn-sm ' + (useIva10 ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 9px; font-size:0.72rem;" onclick="setNonDomesticIva10(true)">IVA 10% (agevolata)</button>' +
+          '<button type="button" class="btn btn-sm ' + (!useIva10 ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 9px; font-size:0.72rem; width:auto;" onclick="setNonDomesticIva10(false)">IVA 22% (ordinaria)</button>' +
+          '<button type="button" class="btn btn-sm ' + (useIva10 ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 9px; font-size:0.72rem; width:auto;" onclick="setNonDomesticIva10(true)">IVA 10% (agevolata)</button>' +
           '<span style="font-size:0.71rem; color:var(--muted);">Imprese manifatturiere/estrattive/agricole, strutture ricettive, consorzi irrigui, ecc.</span>';
       } else {
         nonDomIvaBar.style.display = 'none';
