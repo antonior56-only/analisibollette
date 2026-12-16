@@ -1,6 +1,6 @@
 window.ARERA_OPEN_DATA = {
   "schemaVersion": 5,
-  "updatedAt": "2026-12-16T08:54:31Z",
+  "updatedAt": "2026-12-16T16:35:51Z",
   "sourceDate": "2026-12-16",
   "sources": {
     "luceXml": "PO_Offerte_E_MLIBERO_20261216.xml",
@@ -21,10 +21,10 @@ window.ARERA_OPEN_DATA = {
       "Q3-2027"
     ],
     "luce": [
-      0.210422,
-      0.152753,
-      0.168564,
-      0.241541
+      0.193701,
+      0.140615,
+      0.155169,
+      0.222347
     ],
     "gas": [
       1.070291,
@@ -44,7 +44,7 @@ window.ARERA_OPEN_DATA = {
       0.15,
       0.1
     ],
-    "updatedLabel": "Calibrato su Portale Offerte ARERA (Dic. 2026)",
+    "updatedLabel": "Calibrato su Portale Offerte ARERA (16 Dic. 2026)",
     "source": "Portale Offerte ARERA / Acquirente Unico"
   },
   "luceFix": [
