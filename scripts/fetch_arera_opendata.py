@@ -917,7 +917,8 @@ def build_energia_chiara_offers(xml_bytes, commodity, vendors_map, indices, forw
                     "duration": dur_sc or 0,
                 })
                 if cond_code == "00" and val_code in ("01", "02") and tip_sc == "01" and um_sc in ("01", "05"):
-                    bonus_rank += min(180.0, val_sc * (12.0 if um_sc == "05" else 1.0))
+                    first_yr = val_sc * (12.0 / dur_sc) if (um_sc == "01" and dur_sc and dur_sc > 12) else val_sc
+                    bonus_rank += min(180.0, first_yr)
 
             contatti = next((c for c in det if local_name(c.tag) == "Contatti"), None)
             raw_url_off = child_text(contatti, "URL_OFFERTA") if contatti is not None else ""
