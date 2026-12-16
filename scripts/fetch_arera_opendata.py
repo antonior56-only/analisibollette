@@ -69,14 +69,14 @@ DEFAULT_INDICES = {
     "meseIso": "2026-11",
 }
 
-# Quote Forward 4 trimestri Acquirente Unico / Portale Offerte (art. 17 Regolamento ARERA) — calibrate su Dicembre 2026
+# Quote Forward 4 trimestri Acquirente Unico / Portale Offerte (art. 17 Regolamento ARERA) — calibrate su Portale Offerte (16 Dic. 2026)
 DEFAULT_FORWARDS = {
     "labels": ["Q4-2026", "Q1-2027", "Q2-2027", "Q3-2027"],
-    "luce": [0.210422, 0.152753, 0.168564, 0.241541],   # €/kWh netto perdite (media 0,1933 €/kWh — Dic. 2026)
+    "luce": [0.193701, 0.140615, 0.155169, 0.222347],   # €/kWh netto perdite (media 0,1780 €/kWh — calibrato su Portale Offerte 16/12/2026)
     "gas": [1.070291, 0.862959, 0.813926, 1.075256],    # €/Smc PSV forward (media stagionale 0,9494 €/Smc — Dic. 2026)
     "luceWeights": [0.25, 0.25, 0.25, 0.25],
     "gasWeights": [0.35, 0.40, 0.15, 0.10],             # profilo stagionale riscaldamento domestico
-    "updatedLabel": "Calibrato su Portale Offerte ARERA (Dic. 2026)",
+    "updatedLabel": "Calibrato su Portale Offerte ARERA (16 Dic. 2026)",
     "source": "Portale Offerte ARERA / Acquirente Unico",
 }
 
