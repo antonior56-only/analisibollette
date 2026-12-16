@@ -26,6 +26,8 @@ LOG_FILE = SCRIPT_DIR / "sync_arera.log"
 GITHUB_OWNER = "antonior56-only"
 GITHUB_REPO = "analisibollette"
 GITHUB_BRANCH = "main"
+EC_GITHUB_REPO = "offertelucegas"
+EC_GITHUB_BRANCH = "main"
 
 sys.path.insert(0, str(SCRIPT_DIR))
 import fetch_arera_opendata  # noqa: E402
@@ -47,12 +49,12 @@ def git_blob_sha1(raw_bytes):
     return hashlib.sha1(header + raw_bytes).hexdigest()
 
 
-def github_api(method, path, token, payload=None):
-    url = f"https://api.github.com/repos/{GITHUB_OWNER}/{GITHUB_REPO}/{path}"
+def github_api(method, path, token, payload=None, repo=GITHUB_REPO):
+    url = f"https://api.github.com/repos/{GITHUB_OWNER}/{repo}/{path}"
     headers = {
         "Authorization": f"Bearer {token}",
         "Accept": "application/vnd.github+json",
-        "User-Agent": "BollettePro-AutoSync/1.1",
+        "User-Agent": "BollettePro-AutoSync/1.2",
         "X-GitHub-Api-Version": "2022-11-28",
     }
     data = None
@@ -64,17 +66,17 @@ def github_api(method, path, token, payload=None):
         return json.loads(resp.read().decode("utf-8"))
 
 
-def upload_file_to_github(rel_path, local_path, token, commit_msg):
+def upload_file_to_github(rel_path, local_path, token, commit_msg, repo=GITHUB_REPO, branch=GITHUB_BRANCH):
     raw_bytes = local_path.read_bytes()
     local_sha = git_blob_sha1(raw_bytes)
     b64_content = base64.b64encode(raw_bytes).decode("ascii")
 
     sha = None
     try:
-        existing = github_api("GET", f"contents/{rel_path}?ref={GITHUB_BRANCH}", token)
+        existing = github_api("GET", f"contents/{rel_path}?ref={branch}", token, repo=repo)
         sha = existing.get("sha")
         if sha and sha == local_sha:
-            log(f"[SKIP] {rel_path} è già identico su GitHub (SHA {sha[:8]}).")
+            log(f"[SKIP] {repo}/{rel_path} è già identico su GitHub (SHA {sha[:8]}).")
             return False
     except urllib.error.HTTPError as e:
         if e.code != 404:
@@ -83,12 +85,12 @@ def upload_file_to_github(rel_path, local_path, token, commit_msg):
     body = {
         "message": commit_msg,
         "content": b64_content,
-        "branch": GITHUB_BRANCH,
+        "branch": branch,
     }
     if sha:
         body["sha"] = sha
-    github_api("PUT", f"contents/{rel_path}", token, body)
-    log(f"[OK] Pubblicato {rel_path} ({len(raw_bytes):,} byte) su GitHub.")
+    github_api("PUT", f"contents/{rel_path}", token, body, repo=repo)
+    log(f"[OK] Pubblicato {repo}/{rel_path} ({len(raw_bytes):,} byte) su GitHub.")
     return True
 
 
@@ -117,10 +119,14 @@ def main():
         try:
             fetch_arera_opendata.main()
             commit_msg = f"Aggiornamento automatico Open Data ARERA ({today_str})"
-            upload_file_to_github("arera_offers.json", ROOT_DIR / "arera_offers.json", token, commit_msg)
-            upload_file_to_github("arera_offers.js", ROOT_DIR / "arera_offers.js", token, commit_msg)
+            upload_file_to_github("arera_offers.json", ROOT_DIR / "arera_offers.json", token, commit_msg, repo=GITHUB_REPO, branch=GITHUB_BRANCH)
+            upload_file_to_github("arera_offers.js", ROOT_DIR / "arera_offers.js", token, commit_msg, repo=GITHUB_REPO, branch=GITHUB_BRANCH)
+            if (ROOT_DIR / "ec_arera_data.json").exists():
+                upload_file_to_github("arera_data.json", ROOT_DIR / "ec_arera_data.json", token, commit_msg, repo=EC_GITHUB_REPO, branch=EC_GITHUB_BRANCH)
+            if (ROOT_DIR / "ec_arera_data.js").exists():
+                upload_file_to_github("arera_data.js", ROOT_DIR / "ec_arera_data.js", token, commit_msg, repo=EC_GITHUB_REPO, branch=EC_GITHUB_BRANCH)
             STATE_FILE.write_text(today_str, encoding="utf-8")
-            log("OK - Sincronizzazione completata! GitHub Pages pubblichera' il sito aggiornato tra ~20 secondi.")
+            log("OK - Sincronizzazione completata per analisibollette e offertelucegas!")
             return 0
         except urllib.error.HTTPError as e:
             err_body = e.read().decode("utf-8", errors="ignore")[:300]
