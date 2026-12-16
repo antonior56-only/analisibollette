@@ -1261,6 +1261,15 @@
     </div>
 
     <div class="card">
+      <div class="card-title">
+        <span>📌 Offerte Salvate / Aderite (Archivio permanente)</span>
+        <span id="savedOffersCount" class="badge badge-ok">0</span>
+      </div>
+      <p style="font-size:0.82rem; color:var(--muted); margin-bottom:10px;">Fotografia permanente delle offerte ARERA salvate: restano intatte anche quando i listini cambiano o l'offerta scade. Puoi annotare la data di adesione e rivedere sempre tutte le condizioni economiche.</p>
+      <div id="savedOffersList"></div>
+    </div>
+
+    <div class="card">
       <div class="card-title"><span>Backup e Ripristino Archivio (JSON)</span></div>
       <p style="font-size:0.85rem; color:var(--muted); margin-bottom:12px;">I dati sono salvati localmente nel tuo dispositivo tramite IndexedDB. Esporta periodicamente un backup JSON per sicurezza.</p>
       <div style="display:flex; gap:10px; flex-wrap:wrap;">
@@ -1460,6 +1469,8 @@
   var STORAGE_KEY_LOCATION = 'bollette_pro_user_location';
   var STORAGE_KEY_FORWARDS = 'bollette_pro_arera_forwards_v1';
   var STORAGE_KEY_VAR_MODE = 'bollette_pro_var_mode_v1';
+  var STORAGE_KEY_SAVED_OFFERS = 'bollette_pro_saved_offers_v1';
+  window._bpTop3Cache = {};
   var DEFAULT_ARERA_FORWARDS = {
     labels: ['Q4-2026', 'Q1-2027', 'Q2-2027', 'Q3-2027'],
     luce: [0.210422, 0.152753, 0.168564, 0.241541],
@@ -3916,6 +3927,27 @@
         } else {
           priceFootTxt = formatNum(p, 4) + ' ' + unit + ' + ' + formatEur(o.quotaFissaAnno) + '/anno';
         }
+        var cacheKey = (isGas ? 'G_' : 'E_') + (o.spread != null ? 'V_' : 'F_') + rankIdx + '_' + (o.codice || rankIdx);
+        window._bpTop3Cache[cacheKey] = {
+          commodity: isGas ? 'gas' : 'luce',
+          offerType: o.spread != null ? 'Variabile' : 'Fisso',
+          nome: o.nome || '',
+          fornitore: o.fornitore || '',
+          offerta: o.offerta || '',
+          codice: o.codice || '',
+          scadenza: o.scadenza || '',
+          fascia: o.fascia || '',
+          url: safeOfferUrl || '',
+          prezzoUnitario: p,
+          spread: o.spread != null ? o.spread : null,
+          quotaFissaAnno: o.quotaFissaAnno || 0,
+          bonusAnno: o.bonusAnno || 0,
+          priceFootTxt: priceFootTxt,
+          estTot: item.estTot,
+          consumoAnnuo: hasConsumo ? consumoAnnuo : null,
+          unita: ex.unita || (isGas ? 'Smc' : 'kWh'),
+          utenzaTipo: isNonDom ? ('Altri Usi / Impresa (' + (isNonDomesticReducedIva(ex) ? 'IVA 10%' : 'IVA 22%') + ')') : 'Domestico'
+        };
         return '<div class="top3-card' + (isWinner ? ' winner' : '') + '">' +
           '<div class="top3-card-head">' +
             '<div><strong>#' + (rankIdx + 1) + ' ' + escapeHtml(o.nome) + '</strong>' + fasciaBadgeHtml + metaHtml + '</div>' +
@@ -3927,6 +3959,7 @@
           '</div>' +
           '<div class="top3-card-foot">' +
             '<span>' + escapeHtml(priceFootTxt) + '</span>' +
+            '<button type="button" class="btn btn-outline btn-sm no-print" style="padding:2px 8px; font-size:0.70rem; width:auto; flex-shrink:0;" onclick="saveTop3OfferToArchive(\'' + escapeHtml(cacheKey) + '\')">📌 Salva offerta</button>' +
           '</div>' +
         '</div>';
       }).join('');
@@ -6590,7 +6623,97 @@
     loadHistoryList();
   };
 
+  function getSavedOffers() {
+    try {
+      var raw = safeGetStorage(STORAGE_KEY_SAVED_OFFERS);
+      var parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) { return []; }
+  }
+
+  function setSavedOffers(list) {
+    safeSetStorage(STORAGE_KEY_SAVED_OFFERS, JSON.stringify(Array.isArray(list) ? list : []));
+  }
+
+  function renderSavedOffersList() {
+    var box = document.getElementById('savedOffersList');
+    var cnt = document.getElementById('savedOffersCount');
+    var list = getSavedOffers();
+    if (cnt) cnt.textContent = String(list.length);
+    if (!box) return;
+    if (!list.length) {
+      box.innerHTML = '<div style="text-align:center; padding:18px 10px; color:var(--muted); font-size:0.84rem; border:1px dashed var(--border); border-radius:10px;">Nessuna offerta salvata in archivio.<br>Premi <strong>📌 Salva offerta</strong> su qualsiasi proposta nelle Top 3 del Report per conservarne una fotografia permanente.</div>';
+      return;
+    }
+    box.innerHTML = list.map(function(item) {
+      var isGas = item.commodity === 'gas';
+      var badgeComm = isGas ? '🔥 Gas' : '⚡ Luce';
+      var dStr = item.savedAt ? formatDateIt(item.savedAt) : '—';
+      var safeUrl = sanitizeHttpUrl(item.url);
+      var meta = [];
+      if (item.codice) meta.push('Cod. ' + item.codice);
+      if (item.scadenza) meta.push('Scad. ' + item.scadenza);
+      if (item.bonusAnno > 0) meta.push('🎁 Bonus 1° anno -' + formatEur(item.bonusAnno));
+      return '<div class="top3-card" style="margin-bottom:10px; background:var(--card);">' +
+        '<div class="top3-card-head">' +
+          '<div style="min-width:0;">' +
+            '<strong>' + escapeHtml(item.nome || 'Offerta salvata') + '</strong> ' +
+            '<span class="badge badge-info" style="font-size:0.68rem;">' + badgeComm + ' • ' + escapeHtml(item.offerType || '') + '</span> ' +
+            '<span class="badge badge-ok" style="font-size:0.68rem;">Salvata il ' + escapeHtml(dStr) + '</span>' +
+            (meta.length ? '<div style="font-size:0.74rem; color:var(--muted); margin-top:3px; word-break:break-all;">' + escapeHtml(meta.join(' • ')) + (safeUrl ? ' • <a href="' + escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer">Sito offerta ↗</a>' : '') + '</div>' : (safeUrl ? '<div style="font-size:0.74rem; margin-top:3px;"><a href="' + escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer">Sito offerta ↗</a></div>' : '')) +
+          '</div>' +
+          '<div class="top3-card-cost">' +
+            (item.estTot != null ? '<strong>' + formatEur(item.estTot) + '/anno</strong>' : '') +
+            '<span style="font-size:0.70rem; color:var(--muted); display:block;">' + (item.consumoAnnuo ? formatNum(item.consumoAnnuo, 0) + ' ' + escapeHtml(item.unita || '') + '/anno' : '') + '</span>' +
+          '</div>' +
+        '</div>' +
+        (item.noteUser ? '<div style="margin-top:6px; padding:6px 9px; background:var(--ok-bg); border:1px solid #bbf7d0; border-radius:8px; font-size:0.78rem; color:var(--text);"><strong>📝 Nota:</strong> ' + escapeHtml(item.noteUser) + '</div>' : '') +
+        '<div class="top3-card-foot" style="margin-top:6px;">' +
+          '<span>' + escapeHtml(item.priceFootTxt || '') + (item.utenzaTipo ? ' • ' + escapeHtml(item.utenzaTipo) : '') + '</span>' +
+          '<div style="display:flex; gap:6px; flex-shrink:0;">' +
+            '<button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px; font-size:0.72rem; width:auto;" onclick="editSavedOfferNote(\'' + escapeHtml(item.id) + '\')">📝 Nota</button>' +
+            '<button type="button" class="btn btn-danger btn-sm" style="padding:2px 8px; font-size:0.72rem; width:auto;" onclick="deleteSavedOffer(\'' + escapeHtml(item.id) + '\')">🗑️</button>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+    }).join('');
+  }
+
+  window.saveTop3OfferToArchive = function(cacheKey) {
+    var snap = window._bpTop3Cache && window._bpTop3Cache[cacheKey];
+    if (!snap) return;
+    var note = prompt('Nota personale per questa offerta (es. Aderito il 16/12/2026 — Casa). Lascia vuoto se non serve:', '');
+    if (note === null) return;
+    var list = getSavedOffers();
+    list.unshift(Object.assign({
+      id: 'OFF_' + Date.now(),
+      savedAt: new Date().toISOString(),
+      noteUser: note.trim()
+    }, JSON.parse(JSON.stringify(snap))));
+    setSavedOffers(list);
+    renderSavedOffersList();
+    alert('✅ Offerta salvata nell\'Archivio permanente (scheda 📁 Archivio)!');
+  };
+
+  window.editSavedOfferNote = function(id) {
+    var list = getSavedOffers();
+    var it = list.find(function(x) { return x.id === id; });
+    if (!it) return;
+    var note = prompt('Modifica nota personale:', it.noteUser || '');
+    if (note === null) return;
+    it.noteUser = note.trim();
+    setSavedOffers(list);
+    renderSavedOffersList();
+  };
+
+  window.deleteSavedOffer = function(id) {
+    if (!confirm('Rimuovere questa offerta dall\'archivio permanente?')) return;
+    setSavedOffers(getSavedOffers().filter(function(x) { return x.id !== id; }));
+    renderSavedOffersList();
+  };
+
   async function loadHistoryList() {
+    renderSavedOffersList();
     var rawAllList = await getAllFromDB();
     // Normalizza ogni record con la stessa pipeline del Report (così Archivio, riepilogo e pallini coincidono sempre col Report)
     var allList = rawAllList.map(function(item) {
@@ -6751,7 +6874,8 @@
       app: 'Bollette Pro',
       exportedAtIso: new Date().toISOString(),
       exportedAt: formatDateIt(new Date().toISOString()),
-      records: list
+      records: list,
+      savedOffers: getSavedOffers()
     };
     downloadJson(payload, 'bollette_pro_backup_' + formatDateFileIt(new Date()) + '.json');
   };
@@ -6804,6 +6928,18 @@
           if (currentReport && String(currentReport.id) === recId) {
             updatedCurrent = cleanRec;
           }
+        }
+        if (parsed && Array.isArray(parsed.savedOffers) && parsed.savedOffers.length) {
+          var curSaved = getSavedOffers();
+          var seenIds = {};
+          curSaved.forEach(function(x) { if (x && x.id) seenIds[x.id] = true; });
+          parsed.savedOffers.forEach(function(x) {
+            if (x && x.nome && (!x.id || !seenIds[x.id])) {
+              curSaved.push(x);
+              if (x.id) seenIds[x.id] = true;
+            }
+          });
+          setSavedOffers(curSaved);
         }
         await loadHistoryList();
         if (updatedCurrent) {
