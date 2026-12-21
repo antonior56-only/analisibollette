@@ -1,10 +1,10 @@
 window.ARERA_OPEN_DATA = {
   "schemaVersion": 5,
-  "updatedAt": "2026-12-20T09:56:01Z",
-  "sourceDate": "2026-12-20",
+  "updatedAt": "2026-12-21T14:44:42Z",
+  "sourceDate": "2026-12-21",
   "sources": {
-    "luceXml": "PO_Offerte_E_MLIBERO_20261220.xml",
-    "gasXml": "PO_Offerte_G_MLIBERO_20261220.xml",
+    "luceXml": "PO_Offerte_E_MLIBERO_20261221.xml",
+    "gasXml": "PO_Offerte_G_MLIBERO_20261221.xml",
     "portalUrl": "https://www.ilportaleofferte.it"
   },
   "indices": {
@@ -63,18 +63,18 @@ window.ARERA_OPEN_DATA = {
       "nota": "Cod. 000362ESFML01XXLS16Z0D120000X000 • Fisso 0.1799 €/kWh • scad. 21/12/2026"
     },
     {
-      "nome": "VIVIGAS SPA — viviplan real fix luce",
+      "nome": "VIVIGAS SPA — viviplan fix luce",
       "fornitore": "VIVIGAS SPA",
-      "offerta": "viviplan real fix luce",
-      "codice": "000652ESFFL70XXVVPLANEREAL171226",
+      "offerta": "viviplan fix luce",
+      "codice": "000652ESFFL71XXOVVPLANEFIX171226",
       "scadenza": "23/12/2026",
       "fascia": "A fasce",
-      "url": "https://documenti.vivienergia.it/VVPLANEREAL",
+      "url": "https://documenti.vivienergia.it/_VVPLANEFIX",
       "quotaFissaAnno": 120.0,
       "bonusAnno": 231.0,
       "prezzoNetto": 0.2065,
       "includePerdite": true,
-      "nota": "Cod. 000652ESFFL70XXVVPLANEREAL171226 • Fisso 0.2065 €/kWh • scad. 23/12/2026"
+      "nota": "Cod. 000652ESFFL71XXOVVPLANEFIX171226 • Fisso 0.2065 €/kWh • scad. 23/12/2026"
     },
     {
       "nome": "VIVIGAS SPA — viviplan fix24 luce",
@@ -565,22 +565,6 @@ window.ARERA_OPEN_DATA = {
       "nota": "Cod. 026160ESVML60XX0LTCASAVPLU161226 • PUN + 0.0220 €/kWh • scad. 19/01/2027"
     },
     {
-      "nome": "Apiù gas & luce srl — MY HOME FLEX CONTROL LUCE MONORARIA - DICEMBRE",
-      "fornitore": "Apiù gas & luce srl",
-      "offerta": "MY HOME FLEX CONTROL LUCE MONORARIA - DICEMBRE",
-      "codice": "034958ESVML01XXMYHOMEFLEXCONTLMD",
-      "scadenza": "20/12/2026",
-      "fascia": "Monoraria",
-      "url": "https://apiugaseluce.it/per-la-tua-casa/",
-      "quotaFissaAnno": 0.0,
-      "bonusAnno": 0.0,
-      "prezzoNetto": 0.27111,
-      "includePerdite": false,
-      "spread": 0.0223,
-      "idxCode": "12",
-      "nota": "Cod. 034958ESVML01XXMYHOMEFLEXCONTLMD • PUN + 0.0223 €/kWh • scad. 20/12/2026"
-    },
-    {
       "nome": "Eplus srl — EPLUSFLEXFASCE",
       "fornitore": "Eplus srl",
       "offerta": "EPLUSFLEXFASCE",
@@ -805,6 +789,22 @@ window.ARERA_OPEN_DATA = {
       "spread": 0.0,
       "idxCode": "12",
       "nota": "Cod. 001534ESVFL01XXEExPUNxCSSC20xF1x • PUN + 0.0000 €/kWh • scad. 30/06/2027"
+    },
+    {
+      "nome": "AMG GAS S.R.L. — CON AMG LUCE CASA Sconto_20",
+      "fornitore": "AMG GAS S.R.L.",
+      "offerta": "CON AMG LUCE CASA Sconto_20",
+      "codice": "001534ESVML01XXEExPUNxCSSC20xM1x",
+      "scadenza": "30/06/2027",
+      "fascia": "Monoraria",
+      "url": "https://www.amg.pa.it/public/amg-portal/home/offerte/offerte-luce-casa/CON-AMG-LUCE-CASA-Sconto_20",
+      "quotaFissaAnno": 76.8,
+      "bonusAnno": 0.0,
+      "prezzoNetto": 0.24885,
+      "includePerdite": false,
+      "spread": 0.0,
+      "idxCode": "12",
+      "nota": "Cod. 001534ESVML01XXEExPUNxCSSC20xM1x • PUN + 0.0000 €/kWh • scad. 30/06/2027"
     }
   ],
   "gasFix": [
@@ -833,19 +833,6 @@ window.ARERA_OPEN_DATA = {
       "bonusAnno": 0.0,
       "prezzoSmc": 0.539,
       "nota": "Cod. 000453GSFML01XX52552SegnoxVXGSEV • Fisso 0.5390 €/Smc • scad. 12/01/2027"
-    },
-    {
-      "nome": "Compagnia Energetica Italiana S.p.A. — CASA P.O. GAS FISSO",
-      "fornitore": "Compagnia Energetica Italiana S.p.A.",
-      "offerta": "CASA P.O. GAS FISSO",
-      "codice": "014850GSFML01XX000CECITFA2612DPO",
-      "scadenza": "20/12/2026",
-      "fascia": "",
-      "url": "https://compagnia-energetica.it/pagina-offerta/?Offerta=014850GSFML01XX000CECITFA2612DPO",
-      "quotaFissaAnno": 120.0,
-      "bonusAnno": 120.0,
-      "prezzoSmc": 0.688,
-      "nota": "Cod. 014850GSFML01XX000CECITFA2612DPO • Fisso 0.6880 €/Smc • scad. 20/12/2026"
     },
     {
       "nome": "VIVIGAS SPA — viviplan fix24 gas",
@@ -991,19 +978,17 @@ window.ARERA_OPEN_DATA = {
       "nota": "Cod. 000139GSFML01XXW79199WR000000000 • Fisso 0.6690 €/Smc • scad. 29/12/2026"
     },
     {
-      "nome": "Segnoverde S.p.A. — Segno-V-Gas Relax",
+      "nome": "Segnoverde S.p.A. — SUPER GAS FIX",
       "fornitore": "Segnoverde S.p.A.",
-      "offerta": "Segno-V-Gas Relax",
-      "codice": "000453GSFML01XX52570SegnoXVXGSEV",
+      "offerta": "SUPER GAS FIX",
+      "codice": "000453GSFML01XX52243SUPERXGASGIG",
       "scadenza": "12/01/2027",
       "fascia": "",
       "url": "https://segnoverde-webcli.serviceict.it/PortaleClienti/Landing/ListaListiniPubblici",
       "quotaFissaAnno": 144.0,
       "bonusAnno": 0.0,
-      "consumoMin": 850.0,
-      "consumoMax": 1100.0,
       "prezzoSmc": 0.589,
-      "nota": "Cod. 000453GSFML01XX52570SegnoXVXGSEV • Fisso 0.5890 €/Smc • scad. 12/01/2027"
+      "nota": "Cod. 000453GSFML01XX52243SUPERXGASGIG • Fisso 0.5890 €/Smc • scad. 12/01/2027"
     },
     {
       "nome": "DOLOMITI ENERGIA MERCATO S.P.A. — DOLOMITI FISSO GAS 36",
@@ -1110,6 +1095,19 @@ window.ARERA_OPEN_DATA = {
       "bonusAnno": 0.0,
       "prezzoSmc": 0.61,
       "nota": "Cod. 022326GSFML01XX00SECFIXAGASC0101 • Fisso 0.6100 €/Smc • scad. 16/01/2027"
+    },
+    {
+      "nome": "ENGIE ITALIA SPA — Energia PuntoFisso - 12 mesi",
+      "fornitore": "ENGIE ITALIA SPA",
+      "offerta": "Energia PuntoFisso - 12 mesi",
+      "codice": "001714GSFML04XXPUFG0000400000000",
+      "scadenza": "13/01/2027",
+      "fascia": "",
+      "url": "https://www.engie.it/casa/offerte-luce-gas/energia-puntofisso-12mesi/",
+      "quotaFissaAnno": 84.0,
+      "bonusAnno": 0.0,
+      "prezzoSmc": 0.69,
+      "nota": "Cod. 001714GSFML04XXPUFG0000400000000 • Fisso 0.6900 €/Smc • scad. 13/01/2027"
     },
     {
       "nome": "GESENU ENERGIA SRL — OFFERTA PREZZO FISSO GAS DUAL",
@@ -1352,11 +1350,11 @@ window.ARERA_OPEN_DATA = {
       "nota": "Cod. 000488GSVML01XX000000GVECO1226LD • PSV + 0.0000 €/Smc • scad. 11/02/2027"
     },
     {
-      "nome": "Domino Energia srl — GAS NUCLEO - ZERO",
+      "nome": "Domino Energia srl — GAS CASA AMICI PRIME",
       "fornitore": "Domino Energia srl",
-      "offerta": "GAS NUCLEO - ZERO",
-      "codice": "039612GSFML03XXDOMINOBARTDOM0005",
-      "scadenza": "30/04/2027",
+      "offerta": "GAS CASA AMICI PRIME",
+      "codice": "039612GSVML01XX00000000DOMINO011",
+      "scadenza": "20/01/2027",
       "fascia": "",
       "url": "https://dominoenergia.it/",
       "quotaFissaAnno": 96.0,
@@ -1364,7 +1362,7 @@ window.ARERA_OPEN_DATA = {
       "prezzoSmc": 0.9643,
       "spread": 0.0,
       "idxCode": "14",
-      "nota": "Cod. 039612GSFML03XXDOMINOBARTDOM0005 • PSV + 0.0000 €/Smc • scad. 30/04/2027"
+      "nota": "Cod. 039612GSVML01XX00000000DOMINO011 • PSV + 0.0000 €/Smc • scad. 20/01/2027"
     },
     {
       "nome": "Energia Corrente s.r.l. Unipersonale — Per Te LINK Gas",
@@ -1651,6 +1649,36 @@ window.ARERA_OPEN_DATA = {
       "nota": "Cod. 000732ESFML01XXE5EB2612XXXXXXXXX • Fisso 0.1660 €/kWh • scad. 15/01/2027"
     },
     {
+      "nome": "Camer Gas & Power s.r.l.u. — CAMBIPIANOAUSI182",
+      "fornitore": "Camer Gas & Power s.r.l.u.",
+      "offerta": "CAMBIPIANOAUSI182",
+      "codice": "022119ESFML01XXCAMBIPIANOAUSI182",
+      "scadenza": "07/01/2027",
+      "fascia": "Monoraria",
+      "url": "https://www.camergasepower.com/",
+      "quotaFissaAnno": 150.0,
+      "bonusAnno": 0.0,
+      "prezzoNetto": 0.182,
+      "includePerdite": true,
+      "includeDisp": true,
+      "nota": "Cod. 022119ESFML01XXCAMBIPIANOAUSI182 • Fisso 0.1820 €/kWh • scad. 07/01/2027"
+    },
+    {
+      "nome": "Tea Energia Srl — Energia Sicura 36(MAS) trioraria",
+      "fornitore": "Tea Energia Srl",
+      "offerta": "Energia Sicura 36(MAS) trioraria",
+      "codice": "001227ESFML08XX00000002026T66015",
+      "scadenza": "17/01/2027",
+      "fascia": "A fasce",
+      "url": "https://teaenergia.it/tea/homepage",
+      "quotaFissaAnno": 192.08,
+      "bonusAnno": 0.0,
+      "consumoMax": 200000.0,
+      "prezzoNetto": 0.1577,
+      "includePerdite": true,
+      "nota": "Cod. 001227ESFML08XX00000002026T66015 • Fisso 0.1577 €/kWh • scad. 17/01/2027"
+    },
+    {
       "nome": "VUS COM S.R.L. — VICHY SERENA COMMERCIALE",
       "fornitore": "VUS COM S.R.L.",
       "offerta": "VICHY SERENA COMMERCIALE",
@@ -1664,6 +1692,21 @@ window.ARERA_OPEN_DATA = {
       "prezzoNetto": 0.1699,
       "includePerdite": true,
       "nota": "Cod. 001233ESFML02XXBUSVICHYSERENACOM • Fisso 0.1699 €/kWh • scad. 10/01/2027"
+    },
+    {
+      "nome": "Tea Energia Srl — Energia Sicura 36(MAS) monoraria",
+      "fornitore": "Tea Energia Srl",
+      "offerta": "Energia Sicura 36(MAS) monoraria",
+      "codice": "001227ESFML08XX00000002026T66016",
+      "scadenza": "17/01/2027",
+      "fascia": "Monoraria",
+      "url": "https://teaenergia.it/tea/homepage",
+      "quotaFissaAnno": 192.08,
+      "bonusAnno": 0.0,
+      "consumoMax": 200000.0,
+      "prezzoNetto": 0.1639,
+      "includePerdite": true,
+      "nota": "Cod. 001227ESFML08XX00000002026T66016 • Fisso 0.1639 €/kWh • scad. 17/01/2027"
     },
     {
       "nome": "DOLOMITI ENERGIA MERCATO S.P.A. — DOLOMITI FISSO LUCE 60 CORPORATE",
@@ -1694,21 +1737,6 @@ window.ARERA_OPEN_DATA = {
       "nota": "Cod. 036917ESFFL01XXSGLFIXAUEE122624M • Fisso 0.1690 €/kWh • scad. 31/01/2027"
     },
     {
-      "nome": "Tea Energia Srl — Energia Sicura 36(MAS) trioraria",
-      "fornitore": "Tea Energia Srl",
-      "offerta": "Energia Sicura 36(MAS) trioraria",
-      "codice": "001227ESFML07XX00000002026T66013",
-      "scadenza": "20/12/2026",
-      "fascia": "A fasce",
-      "url": "https://teaenergia.it/tea/homepage",
-      "quotaFissaAnno": 192.08,
-      "bonusAnno": 0.0,
-      "consumoMax": 200000.0,
-      "prezzoNetto": 0.16775,
-      "includePerdite": true,
-      "nota": "Cod. 001227ESFML07XX00000002026T66013 • Fisso 0.1678 €/kWh • scad. 20/12/2026"
-    },
-    {
       "nome": "GAZEL S.R.L. — GAZEL ALTRI USI FIX EE_12.2026 24m - 5000kWh",
       "fornitore": "GAZEL S.R.L.",
       "offerta": "GAZEL ALTRI USI FIX EE_12.2026 24m - 5000kWh",
@@ -1736,21 +1764,6 @@ window.ARERA_OPEN_DATA = {
       "prezzoNetto": 0.17194,
       "includePerdite": true,
       "nota": "Cod. 000788ESFML01XXFXEBL06426X1X0000 • Fisso 0.1719 €/kWh • scad. 21/12/2026"
-    },
-    {
-      "nome": "Camer Gas & Power s.r.l.u. — PFIXXALTRIIUSI195",
-      "fornitore": "Camer Gas & Power s.r.l.u.",
-      "offerta": "PFIXXALTRIIUSI195",
-      "codice": "022119ESFML01XXPFIXXALTRIIUSI195",
-      "scadenza": "20/12/2026",
-      "fascia": "Monoraria",
-      "url": "https://www.camergasepower.com/",
-      "quotaFissaAnno": 150.0,
-      "bonusAnno": 0.0,
-      "prezzoNetto": 0.195,
-      "includePerdite": true,
-      "includeDisp": true,
-      "nota": "Cod. 022119ESFML01XXPFIXXALTRIIUSI195 • Fisso 0.1950 €/kWh • scad. 20/12/2026"
     },
     {
       "nome": "ALPERIA SMART SERVICES SRL — Alperia Power Fix Caldaro",
@@ -1796,6 +1809,21 @@ window.ARERA_OPEN_DATA = {
       "nota": "Cod. 026691ESFFL02XXGRE169Q10S12XBU2Y • Fisso 0.1859 €/kWh • scad. 04/01/2027"
     },
     {
+      "nome": "Tea Energia Srl — Energia Sicura (MAS)",
+      "fornitore": "Tea Energia Srl",
+      "offerta": "Energia Sicura (MAS)",
+      "codice": "001227ESFML18XX38600002026T02605",
+      "scadenza": "17/01/2027",
+      "fascia": "A fasce",
+      "url": "https://www.teaenergia.it/irj/portal/te/lavoro-energia-sicura",
+      "quotaFissaAnno": 113.18,
+      "bonusAnno": 0.0,
+      "consumoMax": 200000.0,
+      "prezzoNetto": 0.18755,
+      "includePerdite": true,
+      "nota": "Cod. 001227ESFML18XX38600002026T02605 • Fisso 0.1875 €/kWh • scad. 17/01/2027"
+    },
+    {
       "nome": "Enercom S.r.l. — FIX LUCE BUSINESS 36",
       "fornitore": "Enercom S.r.l.",
       "offerta": "FIX LUCE BUSINESS 36",
@@ -1822,35 +1850,6 @@ window.ARERA_OPEN_DATA = {
       "prezzoNetto": 0.18302,
       "includePerdite": true,
       "nota": "Cod. 003450ESFML01XX00000010073911226 • Fisso 0.1830 €/kWh • scad. 31/12/2026"
-    },
-    {
-      "nome": "Tea Energia Srl — Energia Sicura 36(MAS) monoraria",
-      "fornitore": "Tea Energia Srl",
-      "offerta": "Energia Sicura 36(MAS) monoraria",
-      "codice": "001227ESFML07XX00000002026T66014",
-      "scadenza": "20/12/2026",
-      "fascia": "Monoraria",
-      "url": "https://teaenergia.it/tea/homepage",
-      "quotaFissaAnno": 192.08,
-      "bonusAnno": 0.0,
-      "consumoMax": 200000.0,
-      "prezzoNetto": 0.1738,
-      "includePerdite": true,
-      "nota": "Cod. 001227ESFML07XX00000002026T66014 • Fisso 0.1738 €/kWh • scad. 20/12/2026"
-    },
-    {
-      "nome": "ENJOY ENERGY SRL — Business Smart Fix 36",
-      "fornitore": "ENJOY ENERGY SRL",
-      "offerta": "Business Smart Fix 36",
-      "codice": "034939ESFML01XXBWSMA36WEW1126B1X",
-      "scadenza": "22/12/2026",
-      "fascia": "Monoraria",
-      "url": "https://www.enjoyenergy.it/offerte-luce-gas/condizioni-tecniche-ed-economiche/",
-      "quotaFissaAnno": 168.84,
-      "bonusAnno": 0.0,
-      "prezzoNetto": 0.1799,
-      "includePerdite": true,
-      "nota": "Cod. 034939ESFML01XXBWSMA36WEW1126B1X • Fisso 0.1799 €/kWh • scad. 22/12/2026"
     },
     {
       "nome": "FREE ENERGY SRL — 018587ESFFL01XXFREEFIXWORK122026",
@@ -1916,22 +1915,6 @@ window.ARERA_OPEN_DATA = {
       "nota": "Cod. 028175ESVFL01XX0PUN3FIMP65QF0125 • PUN + 0.0072 €/kWh • scad. 31/12/2099"
     },
     {
-      "nome": "Apiù gas & luce srl — MY LITTLE BUSINESS FLEX CONTROL TRIORARIA 0-15 KW- DICE",
-      "fornitore": "Apiù gas & luce srl",
-      "offerta": "MY LITTLE BUSINESS FLEX CONTROL TRIORARIA 0-15 KW- DICE",
-      "codice": "034958ESVFL01XXMYLITTLEBUFLEXCTD",
-      "scadenza": "20/12/2026",
-      "fascia": "A fasce",
-      "url": "https://apiugaseluce.it/luce/",
-      "quotaFissaAnno": 0.0,
-      "bonusAnno": 12.0,
-      "prezzoNetto": 0.25935,
-      "includePerdite": false,
-      "spread": 0.0105,
-      "idxCode": "12",
-      "nota": "Cod. 034958ESVFL01XXMYLITTLEBUFLEXCTD • PUN + 0.0105 €/kWh • scad. 20/12/2026"
-    },
-    {
       "nome": "Compagnia Energetica Italiana S.p.A. — IMPRESA P.O. LUCE VARIABILE",
       "fornitore": "Compagnia Energetica Italiana S.p.A.",
       "offerta": "IMPRESA P.O. LUCE VARIABILE",
@@ -1947,22 +1930,6 @@ window.ARERA_OPEN_DATA = {
       "spread": 0.009,
       "idxCode": "12",
       "nota": "Cod. 014850ESVOL01XX000CEBPMEA2612DPO • PUN + 0.0090 €/kWh • scad. 31/12/2026"
-    },
-    {
-      "nome": "Apiù gas & luce srl — MY LITTLE BUSINESS FLEX CONTROL MONORARIA 0-15 KW- DICE",
-      "fornitore": "Apiù gas & luce srl",
-      "offerta": "MY LITTLE BUSINESS FLEX CONTROL MONORARIA 0-15 KW- DICE",
-      "codice": "034958ESVML01XXMYLITTLEBUFLEXCMD",
-      "scadenza": "20/12/2026",
-      "fascia": "Monoraria",
-      "url": "https://apiugaseluce.it/luce/",
-      "quotaFissaAnno": 0.0,
-      "bonusAnno": 12.0,
-      "prezzoNetto": 0.26085,
-      "includePerdite": false,
-      "spread": 0.012,
-      "idxCode": "12",
-      "nota": "Cod. 034958ESVML01XXMYLITTLEBUFLEXCMD • PUN + 0.0120 €/kWh • scad. 20/12/2026"
     },
     {
       "nome": "AMBIENS S.R.L. — SOCIAL LIGHT ENERGY",
@@ -1984,22 +1951,6 @@ window.ARERA_OPEN_DATA = {
       "nome": "AMG GAS S.R.L. — CON AMG LUCE CASA UFFICIO",
       "fornitore": "AMG GAS S.R.L.",
       "offerta": "CON AMG LUCE CASA UFFICIO",
-      "codice": "001534ESVFL01XXEExPUNxCASAUFFxFx",
-      "scadenza": "30/06/2027",
-      "fascia": "A fasce",
-      "url": "https://www.amg.pa.it/public/amg-portal/home/offerte-business/luce-business",
-      "quotaFissaAnno": 96.0,
-      "bonusAnno": 0.0,
-      "prezzoNetto": 0.24885,
-      "includePerdite": false,
-      "spread": 0,
-      "idxCode": "12",
-      "nota": "Cod. 001534ESVFL01XXEExPUNxCASAUFFxFx • PUN + 0.0000 €/kWh • scad. 30/06/2027"
-    },
-    {
-      "nome": "AMG GAS S.R.L. — CON AMG LUCE CASA UFFICIO",
-      "fornitore": "AMG GAS S.R.L.",
-      "offerta": "CON AMG LUCE CASA UFFICIO",
       "codice": "001534ESVML01XXEExPUNxCASAUFFxMx",
       "scadenza": "30/06/2027",
       "fascia": "Monoraria",
@@ -2011,6 +1962,22 @@ window.ARERA_OPEN_DATA = {
       "spread": 0,
       "idxCode": "12",
       "nota": "Cod. 001534ESVML01XXEExPUNxCASAUFFxMx • PUN + 0.0000 €/kWh • scad. 30/06/2027"
+    },
+    {
+      "nome": "AMG GAS S.R.L. — CON AMG LUCE CASA UFFICIO",
+      "fornitore": "AMG GAS S.R.L.",
+      "offerta": "CON AMG LUCE CASA UFFICIO",
+      "codice": "001534ESVFL01XXEExPUNxCASAUFFxFx",
+      "scadenza": "30/06/2027",
+      "fascia": "A fasce",
+      "url": "https://www.amg.pa.it/public/amg-portal/home/offerte-business/luce-business",
+      "quotaFissaAnno": 96.0,
+      "bonusAnno": 0.0,
+      "prezzoNetto": 0.24885,
+      "includePerdite": false,
+      "spread": 0,
+      "idxCode": "12",
+      "nota": "Cod. 001534ESVFL01XXEExPUNxCASAUFFxFx • PUN + 0.0000 €/kWh • scad. 30/06/2027"
     },
     {
       "nome": "BLU GAS METANO SRL — CTE COLLABB.",
@@ -2059,6 +2026,22 @@ window.ARERA_OPEN_DATA = {
       "spread": 0.0107,
       "idxCode": "01",
       "nota": "Cod. 000224ESVFL01XXNV2603EVWPUN3FA00 • PUN + 0.0107 €/kWh • scad. 06/01/2027"
+    },
+    {
+      "nome": "Massima Energia S.p.A. — Start Luce Business + VAS – offerta a listino",
+      "fornitore": "Massima Energia S.p.A.",
+      "offerta": "Start Luce Business + VAS – offerta a listino",
+      "codice": "035755ESVFL01XXSTARTLUCEBUSVAS27",
+      "scadenza": "20/12/2027",
+      "fascia": "A fasce",
+      "url": "https://www.massimaenergia.it/luce-e-gas",
+      "quotaFissaAnno": 18.5,
+      "bonusAnno": 0.0,
+      "prezzoNetto": 0.26535,
+      "includePerdite": false,
+      "spread": 0.0165,
+      "idxCode": "12",
+      "nota": "Cod. 035755ESVFL01XXSTARTLUCEBUSVAS27 • PUN + 0.0165 €/kWh • scad. 20/12/2027"
     },
     {
       "nome": "SOCIETA ELETTRICA SPA — DIPENDENTI LUCE UFFICIO26",
@@ -2125,10 +2108,10 @@ window.ARERA_OPEN_DATA = {
       "nota": "Cod. 000552ESVFL01XX102026EXTRATOPVAU • PUN + 0.0110 €/kWh • scad. 31/12/2099"
     },
     {
-      "nome": "POLISENERGIA S.R.L. — PUN ORARIO EE 7.15",
+      "nome": "POLISENERGIA S.R.L. — ALTO VALORE EE 7.15",
       "fornitore": "POLISENERGIA S.R.L.",
-      "offerta": "PUN ORARIO EE 7.15",
-      "codice": "017247ESVOL13XX02510013FAPUNPNO1",
+      "offerta": "ALTO VALORE EE 7.15",
+      "codice": "017247ESVFL12XX02510013FAPUNAVL4",
       "scadenza": "31/12/2026",
       "fascia": "A fasce",
       "url": "https://www.polisenergia.it/cte-offerte",
@@ -2139,7 +2122,7 @@ window.ARERA_OPEN_DATA = {
       "includePerdite": false,
       "spread": 0.0077,
       "idxCode": "12",
-      "nota": "Cod. 017247ESVOL13XX02510013FAPUNPNO1 • PUN + 0.0077 €/kWh • scad. 31/12/2026"
+      "nota": "Cod. 017247ESVFL12XX02510013FAPUNAVL4 • PUN + 0.0077 €/kWh • scad. 31/12/2026"
     },
     {
       "nome": "POLISENERGIA S.R.L. — ALTO VALORE EE 8.2",
@@ -2289,6 +2272,24 @@ window.ARERA_OPEN_DATA = {
       "spread": 0.01,
       "idxCode": "12",
       "nota": "Cod. 001534ESVML01XXEExPUNxAUxBOXMxxx • PUN + 0.0100 €/kWh • scad. 30/06/2027"
+    },
+    {
+      "nome": "Costruzioni energia srl — OFFERTA RINNOVO LUCE PRT BUS_T226",
+      "fornitore": "Costruzioni energia srl",
+      "offerta": "OFFERTA RINNOVO LUCE PRT BUS_T226",
+      "codice": "028693ESVFL03XXRINNOVOPRTBUST226",
+      "scadenza": "31/12/2099",
+      "fascia": "A fasce",
+      "url": "https://www.costruzionienergia.it/",
+      "quotaFissaAnno": 0.0,
+      "bonusAnno": 0.0,
+      "consumoMin": 12001.0,
+      "consumoMax": 50000.0,
+      "prezzoNetto": 0.3189,
+      "includePerdite": false,
+      "spread": 0.0701,
+      "idxCode": "12",
+      "nota": "Cod. 028693ESVFL03XXRINNOVOPRTBUST226 • PUN + 0.0701 €/kWh • scad. 31/12/2099"
     }
   ],
   "gasFixBiz": [
@@ -2411,6 +2412,21 @@ window.ARERA_OPEN_DATA = {
       "nota": "Cod. 000155GSFML09XXZZZZ05084Z261212G • Fisso 0.7465 €/Smc • scad. 11/01/2027"
     },
     {
+      "nome": "Tea Energia Srl — Tea Zen Gas Business",
+      "fornitore": "Tea Energia Srl",
+      "offerta": "Tea Zen Gas Business",
+      "codice": "001227GSFML05XX00000002026T68030",
+      "scadenza": "17/01/2027",
+      "fascia": "",
+      "url": "https://www.teaenergia.it/tea/offerte/tea-zen-gas-business",
+      "quotaFissaAnno": 192.0,
+      "bonusAnno": 0.0,
+      "consumoMin": 1701.0,
+      "consumoMax": 2500.0,
+      "prezzoSmc": 0.699,
+      "nota": "Cod. 001227GSFML05XX00000002026T68030 • Fisso 0.6990 €/Smc • scad. 17/01/2027"
+    },
+    {
       "nome": "ENEGAN SOCIETA PER AZIONI — Spensierata_GAS_GasNatural_CO",
       "fornitore": "ENEGAN SOCIETA PER AZIONI",
       "offerta": "Spensierata_GAS_GasNatural_CO",
@@ -2449,20 +2465,6 @@ window.ARERA_OPEN_DATA = {
       "bonusAnno": 120.0,
       "prezzoSmc": 0.76,
       "nota": "Cod. 038221GSFML01XX261116FWCNSAUXXXX • Fisso 0.7600 €/Smc • scad. 14/01/2027"
-    },
-    {
-      "nome": "Compagnia Energetica Italiana S.p.A. — IMPRESA WEB GAS FISSA",
-      "fornitore": "Compagnia Energetica Italiana S.p.A.",
-      "offerta": "IMPRESA WEB GAS FISSA",
-      "codice": "014850GSFML01XX000CEBITFA2612DGT",
-      "scadenza": "20/12/2026",
-      "fascia": "",
-      "url": "https://compagnia-energetica.it/pagina-offerta/?Offerta=014850GSFML01XX000CEBITFA2612DGT",
-      "quotaFissaAnno": 144.0,
-      "bonusAnno": 0.0,
-      "consumoMax": 100000.0,
-      "prezzoSmc": 0.75,
-      "nota": "Cod. 014850GSFML01XX000CEBITFA2612DGT • Fisso 0.7500 €/Smc • scad. 20/12/2026"
     },
     {
       "nome": "ESA SPA SOCIETà BENEFIT — PROMO FISSO BUSINESS GAS 24 MESI",
@@ -2519,6 +2521,20 @@ window.ARERA_OPEN_DATA = {
       "nota": "Cod. 000362GSFML01XXXM06X0M000000C000 • Fisso 0.7655 €/Smc • scad. 20/01/2027"
     },
     {
+      "nome": "Tea Energia Srl — Prezzo Fisso (Non domestico)",
+      "fornitore": "Tea Energia Srl",
+      "offerta": "Prezzo Fisso (Non domestico)",
+      "codice": "001227GSFML20XX00000002026T11179",
+      "scadenza": "17/01/2027",
+      "fascia": "",
+      "url": "https://www.teaenergia.it/tea/offerte/prezzo-fisso-lavoro",
+      "quotaFissaAnno": 144.0,
+      "bonusAnno": 0.0,
+      "consumoMax": 20000.0,
+      "prezzoSmc": 0.799,
+      "nota": "Cod. 001227GSFML20XX00000002026T11179 • Fisso 0.7990 €/Smc • scad. 17/01/2027"
+    },
+    {
       "nome": "Illumia S.p.a. — Under Blindato Gas 36",
       "fornitore": "Illumia S.p.a.",
       "offerta": "Under Blindato Gas 36",
@@ -2569,21 +2585,6 @@ window.ARERA_OPEN_DATA = {
       "bonusAnno": 0.0,
       "prezzoSmc": 0.79,
       "nota": "Cod. 029748GSFML01XX261201GPDUE000000 • Fisso 0.7900 €/Smc • scad. 21/12/2026"
-    },
-    {
-      "nome": "Tea Energia Srl — Tea Zen Gas Business",
-      "fornitore": "Tea Energia Srl",
-      "offerta": "Tea Zen Gas Business",
-      "codice": "001227GSFML04XX00000002026T68022",
-      "scadenza": "20/12/2026",
-      "fascia": "",
-      "url": "https://www.teaenergia.it/tea/offerte/tea-zen-gas-business",
-      "quotaFissaAnno": 192.0,
-      "bonusAnno": 0.0,
-      "consumoMin": 801.0,
-      "consumoMax": 1100.0,
-      "prezzoSmc": 0.79,
-      "nota": "Cod. 001227GSFML04XX00000002026T68022 • Fisso 0.7900 €/Smc • scad. 20/12/2026"
     },
     {
       "nome": "DOLOMITI ENERGIA MERCATO S.P.A. — DOLOMITI FISSO GAS 12 CORPORATE",
@@ -2784,7 +2785,7 @@ window.ARERA_OPEN_DATA = {
       "nome": "Domino Energia srl — GAS IMPRESA MIA - ZERO (0 - 800 Smc/ANNO)",
       "fornitore": "Domino Energia srl",
       "offerta": "GAS IMPRESA MIA - ZERO (0 - 800 Smc/ANNO)",
-      "codice": "039612GSFML05XXDOMGIULDOMINO0009",
+      "codice": "039612GSFML05XXFGMANAGEMENTBUS01",
       "scadenza": "31/05/2027",
       "fascia": "",
       "url": "https://dominoenergia.it/",
@@ -2793,7 +2794,7 @@ window.ARERA_OPEN_DATA = {
       "prezzoSmc": 0.9643,
       "spread": 0.0,
       "idxCode": "14",
-      "nota": "Cod. 039612GSFML05XXDOMGIULDOMINO0009 • PSV + 0.0000 €/Smc • scad. 31/05/2027"
+      "nota": "Cod. 039612GSFML05XXFGMANAGEMENTBUS01 • PSV + 0.0000 €/Smc • scad. 31/05/2027"
     },
     {
       "nome": "POWER.IT S.R.L. — GAS SPECIAL NL BUSINESS 00",
@@ -2980,26 +2981,25 @@ window.ARERA_OPEN_DATA = {
       "nota": "Cod. 026700GSVML01XXPSV03B02144CORPXX • PSV + 0.0500 €/Smc • scad. 31/12/2099"
     },
     {
-      "nome": "Apiù gas & luce srl — MY BUSINESS FLEX CONTROL GAS",
-      "fornitore": "Apiù gas & luce srl",
-      "offerta": "MY BUSINESS FLEX CONTROL GAS",
-      "codice": "034958GSVML01XXMYBUSINESSFLEXCGD",
-      "scadenza": "20/12/2026",
+      "nome": "AGROENERGIA S.R.L. — OFFERTA GAS MERCATO LIBERO BUSINESS PO 12025 INDEX PSV",
+      "fornitore": "AGROENERGIA S.R.L.",
+      "offerta": "OFFERTA GAS MERCATO LIBERO BUSINESS PO 12025 INDEX PSV",
+      "codice": "036983GSVML01XXAURGR000000000240",
+      "scadenza": "31/12/2026",
       "fascia": "",
-      "url": "https://apiugaseluce.it/per-il-tuo-business/",
+      "url": "https://www.agro-energia.it/offerte-mercato-libero/",
       "quotaFissaAnno": 0.0,
-      "bonusAnno": 12.0,
-      "consumoMax": 10000.0,
-      "prezzoSmc": 1.1343,
-      "spread": 0.17,
+      "bonusAnno": 0.0,
+      "prezzoSmc": 1.1143,
+      "spread": 0.15,
       "idxCode": "14",
-      "nota": "Cod. 034958GSVML01XXMYBUSINESSFLEXCGD • PSV + 0.1700 €/Smc • scad. 20/12/2026"
+      "nota": "Cod. 036983GSVML01XXAURGR000000000240 • PSV + 0.1500 €/Smc • scad. 31/12/2026"
     },
     {
       "nome": "Domino Energia srl — GAS IMPRESA MIA - ZERO (0 - 1.500 Smc/ANNO)",
       "fornitore": "Domino Energia srl",
       "offerta": "GAS IMPRESA MIA - ZERO (0 - 1.500 Smc/ANNO)",
-      "codice": "039612GSFML05XXFGMANAGEMENTBUS02",
+      "codice": "039612GSFML05XXDOMGIULDOMINO0010",
       "scadenza": "31/05/2027",
       "fascia": "",
       "url": "https://dominoenergia.it/",
@@ -3008,7 +3008,7 @@ window.ARERA_OPEN_DATA = {
       "prezzoSmc": 0.9643,
       "spread": 0.0,
       "idxCode": "14",
-      "nota": "Cod. 039612GSFML05XXFGMANAGEMENTBUS02 • PSV + 0.0000 €/Smc • scad. 31/05/2027"
+      "nota": "Cod. 039612GSFML05XXDOMGIULDOMINO0010 • PSV + 0.0000 €/Smc • scad. 31/05/2027"
     }
   ]
 };
