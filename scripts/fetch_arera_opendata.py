@@ -255,6 +255,27 @@ def clean_vendor_name(raw_name):
     return s
 
 
+def extract_withdrawal_penalty(elem):
+    """
+    Estrae da <CondizioniContrattuali> l'eventuale presenza di oneri/penali di recesso anticipato
+    (TIPOLOGIA_CONDIZIONE == '05', Delibera ARERA 250/2023/R/com).
+    Restituisce (has_penalty: bool, description: str).
+    """
+    descs = []
+    for cond in find_descendants(elem, "CondizioniContrattuali"):
+        if child_text(cond, "TIPOLOGIA_CONDIZIONE") == "05":
+            d = re.sub(r"\s+", " ", child_text(cond, "DESCRIZIONE") or "").strip()
+            if re.search(r"\b(nessun[ao]?\s+(onere|penale)|non\s+(è|sono)\s+previst)", d, re.I):
+                continue
+            descs.append(d or "Previsti oneri in caso di recesso anticipato.")
+    if not descs:
+        return False, ""
+    full = " · ".join(dict.fromkeys(descs))
+    if len(full) > 260:
+        full = full[:257].rstrip() + "…"
+    return True, full
+
+
 def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
     """
     Parsa tutte le offerte attive dall'XML Open Data ARERA per:
@@ -557,6 +578,8 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
                 disp_rank = 0.0 if include_disp else 0.016776
                 rank_cost = ref_c * (p_lordo + disp_rank) + fixed_annual - bonus_anno
 
+            has_penalty, penalty_desc = extract_withdrawal_penalty(elem)
+
             rec = {
                 "nome": f"{fornitore} — {nome_offerta}",
                 "fornitore": fornitore,
@@ -567,8 +590,11 @@ def parse_xml_offers(xml_bytes, commodity, vendors_map, indices):
                 "url": offer_url,
                 "quotaFissaAnno": round(fixed_annual, 2),
                 "bonusAnno": round(bonus_anno, 2),
+                "penaleRecesso": has_penalty,
                 "_rank": round(rank_cost, 2),
             }
+            if has_penalty and penalty_desc:
+                rec["penaleRecessoDesc"] = penalty_desc
             if consumo_min and consumo_min > 0:
                 rec["consumoMin"] = round(consumo_min, 0)
             if consumo_max and 500 <= consumo_max < 9000000:
@@ -944,6 +970,8 @@ def build_energia_chiara_offers(xml_bytes, commodity, vendors_map, indices, forw
             if include_disp:
                 note += " · Dispacciamento incluso"
 
+            has_penalty, penalty_desc = extract_withdrawal_penalty(elem)
+
             rec = {
                 "id": f"arera-{commodity}-{tipo_cliente}-{re.sub(r'[^A-Za-z0-9_-]', '_', cod_offerta or 'offerta')}",
                 "source": "ARERA",
@@ -964,6 +992,8 @@ def build_energia_chiara_offers(xml_bytes, commodity, vendors_map, indices, forw
                 "spread": round(spread, 5) if spread is not None else None,
                 "idxCode": idx_code if is_var else "",
                 "discounts": discounts,
+                "penaleRecesso": has_penalty,
+                "penaleRecessoDesc": penalty_desc,
                 "validUntil": d_end.isoformat() if d_end else "",
                 "code": cod_offerta,
                 "url": offer_url,
