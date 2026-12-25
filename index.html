@@ -3906,6 +3906,12 @@
               : 'background:var(--warn-bg); color:var(--warn);') +
             '">' + (isMono ? '⚡ Monoraria' : '⏱️ A fasce') + '</span>';
         }
+        var penaltyBadgeHtml = '';
+        if (o.penaleRecesso === true) {
+          penaltyBadgeHtml = ' <span title="' + escapeHtml(o.penaleRecessoDesc || 'Previsti oneri in caso di recesso anticipato') + '" style="display:inline-block; font-size:0.68rem; font-weight:700; padding:1px 7px; border-radius:999px; vertical-align:middle; margin-left:4px; background:#fee2e2; color:#b91c1c;">⚠️ Penale recesso</span>';
+        } else if (o.penaleRecesso === false) {
+          penaltyBadgeHtml = ' <span style="display:inline-block; font-size:0.68rem; font-weight:700; padding:1px 7px; border-radius:999px; vertical-align:middle; margin-left:4px; background:#dcfce7; color:#166534;">✓ Senza penali</span>';
+        }
         var metaLine = [];
         if (o.codice) metaLine.push('Cod. ' + o.codice);
         if (o.scadenza) metaLine.push('Scad. ' + o.scadenza);
@@ -3914,9 +3920,12 @@
         var offerLinkHtml = safeOfferUrl
           ? ' • <a href="' + escapeHtml(safeOfferUrl) + '" target="_blank" rel="noopener noreferrer">Sito offerta ↗</a>'
           : '';
-        var metaHtml = (metaLine.length || offerLinkHtml)
-          ? '<div style="font-size:0.70rem; color:var(--muted); margin-top:2px; word-break:break-all;">' + escapeHtml(metaLine.join(' • ')) + offerLinkHtml + '</div>'
+        var penaltyDetailHtml = (o.penaleRecesso && o.penaleRecessoDesc)
+          ? '<div style="font-size:0.69rem; color:#b91c1c; margin-top:2px;">⚠️ ' + escapeHtml(o.penaleRecessoDesc) + '</div>'
           : '';
+        var metaHtml = (metaLine.length || offerLinkHtml)
+          ? '<div style="font-size:0.70rem; color:var(--muted); margin-top:2px; word-break:break-all;">' + escapeHtml(metaLine.join(' • ')) + offerLinkHtml + '</div>' + penaltyDetailHtml
+          : penaltyDetailHtml;
         var priceFootTxt = '';
         if (o.spread != null && !isNaN(parseFlexibleNumber(o.spread))) {
           var spNum = parseFlexibleNumber(o.spread);
@@ -3942,6 +3951,8 @@
           spread: o.spread != null ? o.spread : null,
           quotaFissaAnno: o.quotaFissaAnno || 0,
           bonusAnno: o.bonusAnno || 0,
+          penaleRecesso: o.penaleRecesso,
+          penaleRecessoDesc: o.penaleRecessoDesc || '',
           priceFootTxt: priceFootTxt,
           estTot: item.estTot,
           consumoAnnuo: hasConsumo ? consumoAnnuo : null,
@@ -3950,7 +3961,7 @@
         };
         return '<div class="top3-card' + (isWinner ? ' winner' : '') + '">' +
           '<div class="top3-card-head">' +
-            '<div><strong>#' + (rankIdx + 1) + ' ' + escapeHtml(o.nome) + '</strong>' + fasciaBadgeHtml + metaHtml + '</div>' +
+            '<div><strong>#' + (rankIdx + 1) + ' ' + escapeHtml(o.nome) + '</strong>' + fasciaBadgeHtml + penaltyBadgeHtml + metaHtml + '</div>' +
             '<div class="top3-card-cost">' +
               (item.estTot !== null ? '<strong>' + formatEur(item.estTot) + '/anno</strong>' : '') +
               (item.estTot === 0 && o.bonusAnno > 0 ? '<span style="font-size:0.68rem;color:var(--muted);display:block;">bonus &gt; costi: azzerato a 0 €</span>' : '') +
@@ -6660,6 +6671,8 @@
             '<strong>' + escapeHtml(item.nome || 'Offerta salvata') + '</strong> ' +
             '<span class="badge badge-info" style="font-size:0.68rem;">' + badgeComm + ' • ' + escapeHtml(item.offerType || '') + '</span> ' +
             '<span class="badge badge-ok" style="font-size:0.68rem;">Salvata il ' + escapeHtml(dStr) + '</span>' +
+            (item.penaleRecesso === true ? ' <span class="badge" style="font-size:0.68rem; background:#fee2e2; color:#b91c1c;">⚠️ Penale recesso</span>' : (item.penaleRecesso === false ? ' <span class="badge" style="font-size:0.68rem; background:#dcfce7; color:#166534;">✓ Senza penali</span>' : '')) +
+            (item.penaleRecesso && item.penaleRecessoDesc ? '<div style="font-size:0.72rem; color:#b91c1c; margin-top:3px;">⚠️ ' + escapeHtml(item.penaleRecessoDesc) + '</div>' : '') +
             (meta.length ? '<div style="font-size:0.74rem; color:var(--muted); margin-top:3px; word-break:break-all;">' + escapeHtml(meta.join(' • ')) + (safeUrl ? ' • <a href="' + escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer">Sito offerta ↗</a>' : '') + '</div>' : (safeUrl ? '<div style="font-size:0.74rem; margin-top:3px;"><a href="' + escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer">Sito offerta ↗</a></div>' : '')) +
           '</div>' +
           '<div class="top3-card-cost">' +
