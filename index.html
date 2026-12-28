@@ -127,11 +127,11 @@
 
   .upload-grid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
     gap: 12px;
     margin-bottom: 14px;
   }
-  @media (max-width: 560px) { .upload-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 720px) { .upload-grid { grid-template-columns: 1fr; } }
 
   .drop-box {
     border: 2px dashed #93c5fd;
@@ -151,6 +151,31 @@
   .drop-box.scan {
     border-color: #5eead4;
     background: var(--accent-bg);
+  }
+  .drop-box.manual {
+    border-color: #c4b5fd;
+    background: #f5f3ff;
+    font-family: inherit;
+    width: 100%;
+  }
+  .drop-box.manual .lbl { color: #5b21b6; }
+  .drop-box.manual.active-mode {
+    border-style: solid;
+    border-color: #7c3aed;
+    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.14);
+  }
+  .drop-box .zero-ai-pill {
+    display: inline-block;
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #ede9fe;
+    color: #5b21b6;
+    border: 1px solid #ddd6fe;
+    margin-top: 2px;
   }
   .drop-box:hover, .drop-box.dragover, .drop-box:focus-visible {
     transform: translateY(-1px);
@@ -831,6 +856,297 @@
     gap: 6px;
   }
 
+  /* --- WIZARD INSERIMENTO GUIDATO (ZERO AI) --- */
+  .mw-card {
+    border: 2px solid #ddd6fe;
+    background: #ffffff;
+  }
+  .mw-stepper {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 540px) {
+    .mw-stepper { grid-template-columns: repeat(2, 1fr); }
+  }
+  .mw-step-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: #f8fafc;
+    color: var(--muted);
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-align: left;
+  }
+  .mw-step-pill .mw-num {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #e2e8f0;
+    color: #475569;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.74rem;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .mw-step-pill.active {
+    background: #f5f3ff;
+    border-color: #7c3aed;
+    color: #4c1d95;
+  }
+  .mw-step-pill.active .mw-num {
+    background: #7c3aed;
+    color: #fff;
+  }
+  .mw-step-pill.done {
+    background: var(--ok-bg);
+    border-color: #86efac;
+    color: #166534;
+  }
+  .mw-step-pill.done .mw-num {
+    background: #16a34a;
+    color: #fff;
+  }
+  .mw-pane { display: none; }
+  .mw-pane.active { display: block; }
+  .mw-pane-title {
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--primary);
+    margin: 0 0 4px 0;
+  }
+  .mw-pane-sub {
+    font-size: 0.82rem;
+    color: var(--muted);
+    margin: 0 0 14px 0;
+    line-height: 1.45;
+  }
+  .mw-supply-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .mw-choice-btn {
+    border: 2px solid var(--border);
+    background: #f8fafc;
+    border-radius: 12px;
+    padding: 14px 12px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.15s;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    font-family: inherit;
+  }
+  .mw-choice-btn:hover { border-color: #93c5fd; background: var(--primary-bg); }
+  .mw-choice-btn.selected {
+    border-color: var(--primary);
+    background: var(--primary-bg);
+    box-shadow: 0 0 0 2px rgba(15, 76, 129, 0.15);
+  }
+  .mw-choice-btn .ico { font-size: 24px; }
+  .mw-choice-btn .tit { font-weight: 800; font-size: 0.94rem; color: var(--text); }
+  .mw-choice-btn .desc { font-size: 0.75rem; color: var(--muted); }
+  .mw-form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 600px) { .mw-form-grid { grid-template-columns: 1fr; } }
+  .mw-label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 5px;
+  }
+  .mw-req {
+    color: #dc2626;
+    font-weight: 800;
+    margin-left: 2px;
+  }
+  .mw-opt {
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--muted);
+    margin-left: 4px;
+  }
+  .mw-source-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  @media (max-width: 640px) { .mw-source-tabs { grid-template-columns: 1fr; } }
+  .mw-source-tab {
+    border: 2px solid var(--border);
+    background: #f8fafc;
+    border-radius: 10px;
+    padding: 10px 10px;
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+  }
+  .mw-source-tab:hover { border-color: #a78bfa; background: #faf5ff; }
+  .mw-source-tab.selected {
+    border-color: #7c3aed;
+    background: #f5f3ff;
+    box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.14);
+  }
+  .mw-source-tab strong {
+    display: block;
+    font-size: 0.83rem;
+    color: var(--text);
+    margin-bottom: 2px;
+  }
+  .mw-source-tab span {
+    display: block;
+    font-size: 0.73rem;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+  .mw-field-card {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    padding: 13px 14px;
+    margin-bottom: 12px;
+  }
+  .mw-field-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .mw-field-num {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: var(--primary);
+  }
+  .mw-badge-arera {
+    font-size: 0.7rem;
+    font-weight: 700;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #e0f2fe;
+    color: #0369a1;
+  }
+  .mw-input-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 9px;
+  }
+  .mw-input-row input { flex: 1; min-width: 0; }
+  .mw-unit-tag {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    border: 1px solid var(--border);
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: var(--primary);
+    white-space: nowrap;
+  }
+  .mw-where-box {
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    border-left: 4px solid #0284c7;
+    border-radius: 8px;
+    padding: 9px 11px;
+    font-size: 0.78rem;
+    color: #0f172a;
+    line-height: 1.48;
+  }
+  .mw-where-box .mw-where-title {
+    font-weight: 800;
+    color: #0369a1;
+    margin-bottom: 3px;
+    display: block;
+  }
+  .mw-where-box .mw-warn-inline {
+    display: block;
+    margin-top: 5px;
+    color: #92400e;
+    background: #fef3c7;
+    padding: 4px 7px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+  }
+  .mw-where-box .mw-ok-inline {
+    display: block;
+    margin-top: 5px;
+    color: #166534;
+    background: #dcfce7;
+    padding: 4px 7px;
+    border-radius: 6px;
+    font-size: 0.75rem;
+  }
+  .mw-live-preview {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 0.81rem;
+    color: var(--text);
+    margin-bottom: 12px;
+    line-height: 1.45;
+  }
+  .mw-live-preview.warn {
+    background: #fffbeb;
+    border-color: #fcd34d;
+    color: #92400e;
+  }
+  .mw-live-preview.ok {
+    background: #f0fdf4;
+    border-color: #86efac;
+    color: #166534;
+  }
+  .mw-nav-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+  }
+  .mw-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+  .mw-summary-item {
+    background: #f8fafc;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-size: 0.78rem;
+  }
+  .mw-summary-item span { display: block; color: var(--muted); font-size: 0.72rem; }
+  .mw-summary-item strong { color: var(--primary); font-size: 0.88rem; }
+
   @media print {
     * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
     header, nav.bottom-nav, .no-print, .banner-api, .modal-backdrop, #view-upload, #view-history { display: none !important; }
@@ -886,7 +1202,7 @@
 <body>
 
 <header>
-  <div class="brand">
+  <div class="brand" onclick="switchView('upload')" role="button" tabindex="0" title="Torna alla Home" style="cursor:pointer;" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();switchView('upload');}">
     <div class="brand-icon">⚡</div>
     <div>
       <h1>Bollette Pro</h1>
@@ -894,6 +1210,9 @@
     </div>
   </div>
   <div class="header-actions">
+    <button type="button" class="icon-btn" onclick="switchView('upload')" title="Torna alla Home (Nuova Analisi)">
+      <span>🏠 Home</span>
+    </button>
     <button type="button" id="btnInstallPwa" class="icon-btn" style="display:none;" onclick="installPwaApp()" title="Installa Bollette Pro come app sul dispositivo">
       <span>📲 Installa</span>
     </button>
@@ -910,8 +1229,9 @@
 <main>
   <!-- Banner avviso API Key mancante -->
   <div id="apiWarningBanner" class="banner-api no-print" style="display:none;">
-    <p><strong>Configurazione richiesta:</strong> per analizzare PDF e foto delle bollette con l'intelligenza artificiale serve una <strong>API Key gratuita di Google Gemini</strong>.</p>
+    <p><strong>Modalità AI (PDF/Foto):</strong> per leggere automaticamente PDF e foto serve una <strong>API Key gratuita di Google Gemini</strong>. In alternativa puoi usare subito l'<strong>Inserimento Guidato (Senza AI)</strong> senza alcuna chiave.</p>
     <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button type="button" class="btn btn-primary btn-sm" style="width:auto;" onclick="openManualWizard()">✍️ Usa Senza AI</button>
       <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="btn btn-accent btn-sm">Ottieni API Key ↗</a>
       <button type="button" class="btn btn-outline btn-sm" onclick="openApiModal()">Inserisci Chiave</button>
     </div>
@@ -944,6 +1264,13 @@
           <span class="lbl">Scansiona con Fotocamera</span>
           <span class="sub">Scatta la foto della bolletta cartacea (anche più pagine)</span>
         </label>
+
+        <button type="button" class="drop-box manual" id="btnOpenManualWizard" onclick="openManualWizard()" aria-label="Inserimento Guidato Senza AI">
+          <span class="big-ico">✍️</span>
+          <span class="lbl">Inserimento Guidato</span>
+          <span class="sub">Inserisci i dati passo dopo passo con guida ARERA</span>
+          <span class="zero-ai-pill">⚡ Senza AI • 100% Offline</span>
+        </button>
       </div>
 
       <div id="attachmentsList" class="attachments-list"></div>
@@ -988,6 +1315,381 @@
       </div>
 
       <div id="errorBox" style="display:none; margin-top:14px; padding:12px; border-radius:10px; background:var(--danger-bg); color:var(--danger); border:1px solid #fecaca; font-size:0.88rem;"></div>
+    </div>
+
+    <!-- WIZARD INSERIMENTO GUIDATO (ZERO AI) -->
+    <div id="manualWizardCard" class="card mw-card" style="display:none;">
+      <div class="card-title">
+        <span>✍️ Inserimento Guidato Bolletta <span class="badge badge-ok" style="margin-left:4px;">Zero AI • Offline</span></span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeManualWizard()">✕ Chiudi</button>
+      </div>
+
+      <div class="mw-stepper" role="tablist" aria-label="Passaggi inserimento guidato">
+        <button type="button" class="mw-step-pill active" id="mwPill1" onclick="mwGoToStep(1)"><span class="mw-num">1</span><span>Fornitura</span></button>
+        <button type="button" class="mw-step-pill" id="mwPill2" onclick="mwGoToStep(2)"><span class="mw-num">2</span><span>Consumi</span></button>
+        <button type="button" class="mw-step-pill" id="mwPill3" onclick="mwGoToStep(3)"><span class="mw-num">3</span><span>Prezzi Bolletta</span></button>
+        <button type="button" class="mw-step-pill" id="mwPill4" onclick="mwGoToStep(4)"><span class="mw-num">4</span><span>Riepilogo</span></button>
+      </div>
+
+      <!-- STEP 1: FORNITURA E UTENZA -->
+      <div class="mw-pane active" id="mwStep1">
+        <h3 class="mw-pane-title">Step 1 di 4 — Che tipo di bolletta vuoi analizzare?</h3>
+        <p class="mw-pane-sub">Seleziona Luce o Gas e la tipologia di cliente (li trovi nel <strong>Frontespizio unificato</strong> in prima pagina).</p>
+
+        <div class="mw-supply-grid">
+          <button type="button" class="mw-choice-btn selected" id="mwBtnLuce" onclick="mwSelectSupply('luce')">
+            <span class="ico">⚡</span>
+            <span class="tit">Energia Elettrica (Luce)</span>
+            <span class="desc">Consumi in kWh • Confronto PUN / ARERA</span>
+          </button>
+          <button type="button" class="mw-choice-btn" id="mwBtnGas" onclick="mwSelectSupply('gas')">
+            <span class="ico">🔥</span>
+            <span class="tit">Gas Naturale</span>
+            <span class="desc">Consumi in Smc • Confronto PSV / ARERA</span>
+          </button>
+        </div>
+
+        <div class="mw-form-grid">
+          <div>
+            <label class="mw-label" for="mwClientType">Tipologia cliente <span class="mw-req">*</span></label>
+            <select id="mwClientType" onchange="mwOnClientTypeChange()">
+              <option value="Domestico residente" selected>Domestico residente (prima casa)</option>
+              <option value="Domestico non residente">Domestico non residente (seconda casa)</option>
+              <option value="Altri usi / Non domestico">Altri usi / Impresa / Partita IVA</option>
+              <option value="Condominio">Condominio</option>
+            </select>
+          </div>
+          <div>
+            <label class="mw-label" for="mwMarketType">Mercato attuale <span class="mw-opt">(facoltativo)</span></label>
+            <select id="mwMarketType">
+              <option value="Mercato Libero" selected>Mercato Libero</option>
+              <option value="Servizio a Tutele Graduali (STG)">Servizio a Tutele Graduali (STG)</option>
+              <option value="Tutela Vulnerabili">Tutela Vulnerabili / Maggior Tutela</option>
+              <option value="Non rilevato">Non lo so</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="mwNonDomIvaBox" style="display:none; margin-bottom:12px; padding:9px 11px; border-radius:9px; background:#f8fafc; border:1px solid var(--border);">
+          <label style="display:flex; align-items:flex-start; gap:7px; font-size:0.8rem; cursor:pointer;">
+            <input type="checkbox" id="mwIvaAgevolata10" style="width:auto; margin-top:2px;">
+            <span><strong>IVA agevolata al 10%</strong> (imprese manifatturiere, estrattive, agricole, alberghi/strutture ricettive, consorzi irrigui)</span>
+          </label>
+        </div>
+
+        <div class="mw-form-grid">
+          <div>
+            <label class="mw-label" for="mwSupplier">Fornitore <span class="mw-opt">(facoltativo)</span></label>
+            <input type="text" id="mwSupplier" placeholder="Es. Enel, Eni Plenitude, Sorgenia, A2A...">
+          </div>
+          <div>
+            <label class="mw-label" for="mwOfferName">Nome Offerta <span class="mw-opt">(Box dell'offerta → Nome Offerta, facoltativo)</span></label>
+            <input type="text" id="mwOfferName" placeholder="Es. Tutela Graduale Domestici, Fixa Time 24...">
+          </div>
+        </div>
+
+        <div class="mw-nav-bar">
+          <button type="button" class="btn btn-outline btn-sm" onclick="closeManualWizard()">Annulla</button>
+          <button type="button" class="btn btn-primary btn-sm" style="width:auto; padding:9px 18px;" onclick="mwNextStep()">Avanti: Consumi →</button>
+        </div>
+      </div>
+
+      <!-- STEP 2: CONSUMI E PERIODO -->
+      <div class="mw-pane" id="mwStep2">
+        <h3 class="mw-pane-title">Step 2 di 4 — Quanta energia consumi?</h3>
+        <p class="mw-pane-sub">Il <strong>Consumo annuo</strong> è il dato migliore per confrontare le offerte su 12 mesi. Se non lo trovi, inserisci il consumo della singola bolletta e lo stimiamo noi.</p>
+
+        <div class="mw-field-card">
+          <div class="mw-field-head">
+            <span class="mw-field-num">1. Consumo Annuo (ultimi 12 mesi) <span class="mw-req">*</span></span>
+            <span class="mw-badge-arera">Dati della fornitura</span>
+          </div>
+          <div class="mw-input-row">
+            <input type="text" inputmode="decimal" id="mwAnnualConsumption" placeholder="Es. 2700" oninput="mwUpdateStep2Hint()">
+            <span class="mw-unit-tag mw-unit-lbl">kWh/anno</span>
+          </div>
+          <div class="mw-where-box">
+            <span class="mw-where-title">📍 Dove trovarlo in bolletta:</span>
+            Nel riquadro <strong>Dati della fornitura / Consumi</strong> (in prima o seconda pagina), alla voce <strong>"Consumo annuo"</strong> (somma degli ultimi 12 mesi). Se è un preventivo o non ce l'hai, lascialo vuoto e compila qui sotto il consumo della singola bolletta.
+          </div>
+        </div>
+
+        <div class="mw-field-card">
+          <div class="mw-field-head">
+            <span class="mw-field-num">2. Consumo della singola bolletta & Periodo <span class="mw-opt">(necessario solo se manca il Consumo annuo)</span></span>
+            <span class="mw-badge-arera">Scontrino dell'energia</span>
+          </div>
+          <div class="mw-form-grid" style="margin-bottom:8px;">
+            <div>
+              <label class="mw-label" for="mwPeriodConsumption">Consumo fatturato in bolletta</label>
+              <div class="mw-input-row" style="margin-bottom:0;">
+                <input type="text" inputmode="decimal" id="mwPeriodConsumption" placeholder="Es. 420" oninput="mwUpdateStep2Hint(); mwSyncPeriodToStep3();">
+                <span class="mw-unit-tag mw-unit-short">kWh</span>
+              </div>
+            </div>
+            <div>
+              <label class="mw-label" for="mwPeriodMonths">Durata del periodo fatturato</label>
+              <select id="mwPeriodMonths" onchange="mwUpdateStep2Hint()">
+                <option value="1">1 mese (mensile — ~30 gg)</option>
+                <option value="2" selected>2 mesi (bimestrale — ~60 gg)</option>
+                <option value="3">3 mesi (trimestrale — ~90 gg)</option>
+                <option value="4">4 mesi (quadrimestrale — ~120 gg)</option>
+                <option value="6">6 mesi (semestrale — ~180 gg)</option>
+                <option value="12">12 mesi (annuale — 365 gg)</option>
+              </select>
+            </div>
+          </div>
+          <div id="mwStep2EstimateHint" class="mw-live-preview" style="display:none; margin-bottom:8px;"></div>
+          <div class="mw-where-box">
+            <span class="mw-where-title">📍 Dove trovarlo in bolletta:</span>
+            Nello <strong>Scontrino dell'energia</strong> → sezione <strong>QUOTA CONSUMI</strong> → riga <strong>Quota consumi</strong> → colonna <strong>QUANTITÀ</strong> (es. <em>322 kWh</em> oppure <em>180 Smc</em>). I giorni fatturati (es. <em>61 giorni</em>) li vedi nella riga <strong>Quota fissa</strong>.
+          </div>
+        </div>
+
+        <div class="mw-form-grid">
+          <div id="mwPowerFieldWrap">
+            <label class="mw-label" for="mwPowerKw">Potenza impegnata <span class="mw-opt">(in QUOTA POTENZA, es. 4,5 kW)</span></label>
+            <select id="mwPowerKw">
+              <option value="1.5">1,5 kW</option>
+              <option value="3" selected>3,0 kW (standard domestico)</option>
+              <option value="4.5">4,5 kW</option>
+              <option value="6">6,0 kW</option>
+              <option value="10">10 kW</option>
+              <option value="15">15 kW</option>
+            </select>
+          </div>
+          <div id="mwGasPcsFieldWrap" style="display:none;">
+            <label class="mw-label" for="mwGasPcs">PCS (Potere Calorifico Superiore) <span class="mw-opt">(opzionale, default 0,03852)</span></label>
+            <input type="text" inputmode="decimal" id="mwGasPcs" placeholder="0,03852 GJ/Smc">
+          </div>
+          <div>
+            <label class="mw-label" for="mwReadingType">Tipo di lettura <span class="mw-opt">(facoltativo)</span></label>
+            <select id="mwReadingType">
+              <option value="Reale" selected>Reale (telelettura / rilevata)</option>
+              <option value="Autolettura">Autolettura</option>
+              <option value="Stimata">Stimata</option>
+              <option value="Mista">Mista (reale + stimata)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="mw-nav-bar">
+          <button type="button" class="btn btn-outline btn-sm" onclick="mwPrevStep()">← Indietro</button>
+          <button type="button" class="btn btn-primary btn-sm" style="width:auto; padding:9px 18px;" onclick="mwNextStep()">Avanti: Prezzi Bolletta →</button>
+        </div>
+      </div>
+
+      <!-- STEP 3: PREZZI BOLLETTA VOCE PER VOCE -->
+      <div class="mw-pane" id="mwStep3">
+        <h3 class="mw-pane-title">Step 3 di 4 — I prezzi della tua bolletta (voce per voce)</h3>
+        <p class="mw-pane-sub">Scegli da quale sezione della bolletta stai leggendo i numeri: ti guidiamo riga per riga su dove copiarli senza errori.</p>
+
+        <div class="mw-source-tabs" role="radiogroup" aria-label="Origine dei prezzi">
+          <button type="button" class="mw-source-tab selected" id="mwSrcScontrino" onclick="mwSelectPriceSource('scontrino')">
+            <strong>📄 Scontrino dell'energia</strong>
+            <span>Consigliato • Bolletta standard ARERA (dal 07/2025)</span>
+          </button>
+          <button type="button" class="mw-source-tab" id="mwSrcBox" onclick="mwSelectPriceSource('box')">
+            <strong>📋 Box dell'offerta / Preventivo</strong>
+            <span>Prezzo del contratto o offerta proposta</span>
+          </button>
+          <button type="button" class="mw-source-tab" id="mwSrcInverse" onclick="mwSelectPriceSource('inverse')">
+            <strong>🧮 Ho solo il totale in €</strong>
+            <span>Vecchia bolletta: ricaviamo il prezzo dal totale</span>
+          </button>
+        </div>
+
+        <!-- MODALITÀ A: SCONTRINO DELL'ENERGIA (ARERA 2025+) -->
+        <div id="mwPriceModeScontrino">
+          <div class="mw-field-card">
+            <div class="mw-field-head">
+              <span class="mw-field-num">Voce 1 — QUOTA CONSUMI → <span id="mwLblVenditaConsumi">"di cui spesa per la vendita di energia elettrica"</span> <span class="mw-req">*</span></span>
+              <span class="mw-badge-arera">Colonna: PREZZO MEDIO</span>
+            </div>
+            <div class="mw-input-row">
+              <input type="text" inputmode="decimal" id="mwScontrinoUnitPrice" placeholder="Es. 0,262702" oninput="mwUpdateStep3Preview()">
+              <span class="mw-unit-tag mw-unit-price">€/kWh</span>
+            </div>
+            <div class="mw-where-box">
+              <span class="mw-where-title">📍 Dove prenderlo nello Scontrino dell'energia:</span>
+              Sezione <strong>QUOTA CONSUMI</strong> → sottovoce <strong id="mwWhereVenditaConsumi">"di cui spesa per la vendita di energia elettrica"</strong> → colonna <strong>PREZZO MEDIO</strong> <span id="mwHintExampleScontrino">(es. <code>0,262702 €/kWh</code>)</span>.
+              <span class="mw-ok-inline" id="mwScontrinoLuceAutoNote">✅ <strong>Per la Luce:</strong> il <em>PREZZO MEDIO</em> nello Scontrino include già perdite di rete (+10%) e dispacciamento — l'app lo gestisce automaticamente senza contarli due volte.</span>
+              <span class="mw-warn-inline">⚠️ <strong>Non copiare</strong> la prima riga <em>Quota consumi</em> (che somma anche rete e oneri) né la riga <em>"di cui spesa per la rete e gli oneri generali di sistema"</em>.</span>
+            </div>
+          </div>
+
+          <div class="mw-field-card">
+            <div class="mw-field-head">
+              <span class="mw-field-num">Voce 2 — QUOTA FISSA → <span id="mwLblVenditaFissa">"di cui spesa per la vendita di energia elettrica"</span> <span class="mw-req">*</span></span>
+              <span class="mw-badge-arera">Colonna: PREZZO MEDIO</span>
+            </div>
+            <div class="mw-input-row">
+              <input type="text" inputmode="decimal" id="mwScontrinoFixedFee" placeholder="Es. 10,00 oppure -6,029607 (STG)" oninput="mwUpdateStep3Preview()">
+              <select id="mwScontrinoFixedUnit" style="width:auto; flex:0 0 118px;" onchange="mwUpdateStep3Preview()">
+                <option value="month" selected>€/mese</option>
+                <option value="year">€/anno</option>
+              </select>
+            </div>
+            <div class="mw-where-box">
+              <span class="mw-where-title">📍 Dove prenderlo nello Scontrino dell'energia:</span>
+              Sezione <strong id="mwWhereSezFissa">QUOTA FISSA E QUOTA POTENZA</strong> → riga <strong>Quota fissa</strong> → sottovoce <strong id="mwWhereVenditaFissa">"di cui spesa per la vendita di energia elettrica"</strong> → colonna <strong>PREZZO MEDIO</strong> <span id="mwHintExampleFissa">(es. <code>10,00 €/mese</code>, oppure con segno meno in STG es. <code>-6,029607 €/mese</code>)</span>.
+              <span class="mw-warn-inline" id="mwWarnFissaScontrino">⚠️ <strong>Non copiare</strong> la riga <em>Quota fissa</em> totale, né <em>"di cui spesa per la rete e gli oneri generali di sistema"</em>, né la <strong>Quota potenza</strong> (<code>€/kW/mese</code>): rete, oneri e potenza sono tariffe uguali per tutti e l'app le calcola già da sola.</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODALITÀ B: BOX DELL'OFFERTA / PREVENTIVO -->
+        <div id="mwPriceModeBox" style="display:none;">
+          <div class="mw-field-card">
+            <div class="mw-field-head">
+              <span class="mw-field-num">Voce 1 — Prezzo unitario dell'offerta (Materia Energia / Gas) <span class="mw-req">*</span></span>
+              <span class="mw-badge-arera">Box dell'offerta</span>
+            </div>
+            <div class="mw-input-row">
+              <input type="text" inputmode="decimal" id="mwBoxUnitPrice" placeholder="Es. 0,1450" oninput="mwUpdateStep3Preview()">
+              <span class="mw-unit-tag mw-unit-price">€/kWh</span>
+            </div>
+            <div id="mwBoxLuceFlags" style="margin:8px 0 10px; display:flex; flex-direction:column; gap:7px; padding:9px 11px; background:#f8fafc; border:1px solid var(--border); border-radius:8px;">
+              <label style="display:flex; align-items:flex-start; gap:7px; font-size:0.8rem; cursor:pointer;">
+                <input type="checkbox" id="mwBoxIncludePerdite" style="width:auto; margin-top:2px;" onchange="mwUpdateStep3Preview()">
+                <span><strong>Include già le perdite di rete (+10%)?</strong> <span style="color:var(--muted);">(Spunta solo se nel Box dell'offerta c'è scritto "comprensivo di perdite di rete"; se c'è scritto "al netto delle perdite" o è un prezzo fisso puro, lascia deselezionato)</span></span>
+              </label>
+              <label style="display:flex; align-items:flex-start; gap:7px; font-size:0.8rem; cursor:pointer;">
+                <input type="checkbox" id="mwBoxIncludeDisp" style="width:auto; margin-top:2px;" onchange="mwUpdateStep3Preview()">
+                <span><strong>Include già il dispacciamento (PD / CDISPd)?</strong> <span style="color:var(--muted);">(Nei contratti e preventivi di solito è escluso → lascia deselezionato se non indicato)</span></span>
+              </label>
+            </div>
+            <div class="mw-where-box">
+              <span class="mw-where-title">📍 Dove prenderlo nella bolletta / preventivo:</span>
+              Nel riquadro <strong>Box dell'offerta</strong> (oppure nella <strong>Scheda di confrontabilità / CTE</strong>) cerca la voce <strong>"Prezzo componente energia / gas"</strong> <span id="mwHintExampleBox">(es. <code>0,1450 €/kWh</code> fisso, oppure per offerte variabili somma indice PUN/PSV + spread)</span>.
+            </div>
+          </div>
+
+          <div class="mw-field-card">
+            <div class="mw-field-head">
+              <span class="mw-field-num">Voce 2 — Quota fissa di commercializzazione (PCV / QVD) <span class="mw-req">*</span></span>
+              <span class="mw-badge-arera">Box dell'offerta</span>
+            </div>
+            <div class="mw-input-row">
+              <input type="text" inputmode="decimal" id="mwBoxFixedFee" placeholder="Es. 120,00" oninput="mwUpdateStep3Preview()">
+              <select id="mwBoxFixedUnit" style="width:auto; flex:0 0 118px;" onchange="mwUpdateStep3Preview()">
+                <option value="year" selected>€/anno</option>
+                <option value="month">€/mese</option>
+              </select>
+            </div>
+            <div class="mw-where-box">
+              <span class="mw-where-title">📍 Dove prenderlo nella bolletta / preventivo:</span>
+              Nel <strong>Box dell'offerta</strong> o nelle condizioni economiche cerca <strong>"Quota fissa / Commercializzazione e vendita (PCV o QVD)"</strong> (spesso indicata in <code>€/anno</code>, es. <code>120 €/anno</code> oppure <code>10 €/mese</code>).
+            </div>
+          </div>
+        </div>
+
+        <!-- MODALITÀ C: CALCOLO INVERSO DA TOTALE MATERIA PRIMA -->
+        <div id="mwPriceModeInverse" style="display:none;">
+          <div class="mw-field-card">
+            <div class="mw-field-head">
+              <span class="mw-field-num">Voce 1 — Totale "Spesa per la materia energia / gas" della bolletta <span class="mw-req">*</span></span>
+              <span class="mw-badge-arera">Sintesi bolletta</span>
+            </div>
+            <div class="mw-input-row">
+              <input type="text" inputmode="decimal" id="mwInvMateriaTot" placeholder="Es. 98,50" oninput="mwUpdateStep3Preview()">
+              <span class="mw-unit-tag">€ (IVA esclusa)</span>
+            </div>
+            <div class="mw-where-box">
+              <span class="mw-where-title">📍 Dove prenderlo nella bolletta:</span>
+              Nel riepilogo importi della prima pagina alla voce <strong>"Spesa per la materia energia"</strong> (Luce) oppure <strong>"Spesa per la materia gas naturale"</strong> (Gas), importo netto IVA.
+            </div>
+          </div>
+
+          <div class="mw-field-card">
+            <div class="mw-field-head">
+              <span class="mw-field-num">Voce 2 — Consumi fatturati in questa bolletta <span class="mw-req">*</span></span>
+              <span class="mw-badge-arera">Riepilogo consumi</span>
+            </div>
+            <div class="mw-input-row">
+              <input type="text" inputmode="decimal" id="mwInvPeriodCons" placeholder="Es. 420" oninput="mwUpdateStep3Preview()">
+              <span class="mw-unit-tag mw-unit-short">kWh</span>
+            </div>
+            <div class="mw-where-box">
+              <span class="mw-where-title">📍 Dove prenderlo nella bolletta:</span>
+              Nella sezione <strong>Consumi fatturati nel periodo</strong> (se l'hai già inserito allo Step 2 lo trovi già compilato).
+            </div>
+          </div>
+
+          <div class="mw-field-card">
+            <div class="mw-field-head">
+              <span class="mw-field-num">Voce 3 — Quota fissa di vendita e numero mesi della bolletta</span>
+              <span class="mw-badge-arera">Dettaglio vendita</span>
+            </div>
+            <div class="mw-form-grid" style="margin-bottom:8px;">
+              <div>
+                <label class="mw-label" for="mwInvFixedMonthly">Quota fissa vendita (€/mese)</label>
+                <input type="text" inputmode="decimal" id="mwInvFixedMonthly" placeholder="Es. 10,00 (0 se non nota)" oninput="mwUpdateStep3Preview()">
+              </div>
+              <div>
+                <label class="mw-label" for="mwInvMonths">Mesi in questa bolletta</label>
+                <input type="text" inputmode="decimal" id="mwInvMonths" value="2" placeholder="Es. 2" oninput="mwUpdateStep3Preview()">
+              </div>
+            </div>
+            <div class="mw-where-box">
+              <span class="mw-where-title">📍 Dove prenderlo nella bolletta:</span>
+              Nel <strong>Dettaglio della spesa materia prima</strong> cerca la voce <em>Quota fissa / PCV / QVD</em> (es. <code>10 €/mese</code>). L'app la sottrae dal totale prima di dividere per i consumi, così ottiene il tuo prezzo unitario reale.
+            </div>
+          </div>
+        </div>
+
+        <div id="mwStep3Preview" class="mw-live-preview" style="display:none;"></div>
+
+        <div class="mw-nav-bar">
+          <button type="button" class="btn btn-outline btn-sm" onclick="mwPrevStep()">← Indietro</button>
+          <button type="button" class="btn btn-primary btn-sm" style="width:auto; padding:9px 18px;" onclick="mwNextStep()">Avanti: Riepilogo →</button>
+        </div>
+      </div>
+
+      <!-- STEP 4: RIEPILOGO & DATI FACOLTATIVI -->
+      <div class="mw-pane" id="mwStep4">
+        <h3 class="mw-pane-title">Step 4 di 4 — Riepilogo e dettagli facoltativi</h3>
+        <p class="mw-pane-sub">Controlla i dati inseriti: puoi generare subito il report completo, oppure aggiungere il totale pagato in bolletta (facoltativo).</p>
+
+        <div id="mwSummaryGrid" class="mw-summary-grid"></div>
+
+        <div class="mw-form-grid">
+          <div>
+            <label class="mw-label" for="mwTotalPaid">TOTALE DA PAGARE <span class="mw-opt">(Scontrino dell'energia, facoltativo)</span></label>
+            <div class="mw-input-row" style="margin-bottom:0;">
+              <input type="text" inputmode="decimal" id="mwTotalPaid" placeholder="Es. 137,34">
+              <span class="mw-unit-tag">€</span>
+            </div>
+          </div>
+          <div>
+            <label class="mw-label" for="mwCanoneRai">Canone TV / altre partite <span class="mw-opt">(Canone abbonamento TV, facoltativo)</span></label>
+            <div class="mw-input-row" style="margin-bottom:0;">
+              <input type="text" inputmode="decimal" id="mwCanoneRai" placeholder="Es. 9,00 (0 se assente)">
+              <span class="mw-unit-tag">€</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="mw-form-grid">
+          <div>
+            <label class="mw-label" for="mwExpiryDate">Data di scadenza condizioni economiche <span class="mw-opt">(Box dell'offerta, facoltativo)</span></label>
+            <input type="text" id="mwExpiryDate" placeholder="Es. 31/03/2027 o Non rilevato">
+          </div>
+          <div>
+            <label class="mw-label" for="mwPeriodLabel">Periodo di riferimento <span class="mw-opt">(es. Nov-Dic 2026, facoltativo)</span></label>
+            <input type="text" id="mwPeriodLabel" placeholder="Es. Nov-Dic 2026">
+          </div>
+        </div>
+
+        <div id="mwErrorBox" style="display:none; margin-top:10px; padding:10px 12px; border-radius:9px; background:var(--danger-bg); color:var(--danger); border:1px solid #fecaca; font-size:0.84rem;"></div>
+
+        <div class="mw-nav-bar">
+          <button type="button" class="btn btn-outline btn-sm" onclick="mwPrevStep()">← Indietro</button>
+          <button type="button" class="btn btn-primary" style="width:auto; padding:11px 22px;" onclick="submitManualWizard()">
+            <span>🔍 Genera Report Completo (Senza AI)</span>
+          </button>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -1058,7 +1760,7 @@
       <!-- Top 3 Variabile & Top 3 Fisso già calcolate sui tuoi consumi -->
       <div class="card" id="repTop3PersonalCard">
         <div class="card-title">
-          <span id="repTop3Title">🏆 Le 3 migliori offerte per i tuoi consumi</span>
+          <span id="repTop3Title">🏆 Le 5 migliori offerte per i tuoi consumi</span>
           <div class="no-print" style="display:flex; gap:6px; flex-wrap:wrap;">
             <button type="button" class="btn btn-outline btn-sm" style="padding:4px 10px; font-size:0.74rem; width:auto;" onclick="editBillLocation()">📍 Comune bolletta</button>
             <button type="button" class="btn btn-accent btn-sm btn-refresh-ref" style="padding:4px 10px; font-size:0.74rem; width:auto;" onclick="refreshMarketBenchmarks()">🔄 Aggiorna Listini (Live)</button>
@@ -1246,6 +1948,11 @@
 
   <!-- VIEW 3: ARCHIVIO STORICO -->
   <section id="view-history" class="view">
+    <div class="card no-print" style="display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; align-items:center; padding:10px 14px;">
+      <button type="button" class="btn btn-outline btn-sm" onclick="switchView('upload')">← Torna alla Home</button>
+      <button type="button" class="btn btn-outline btn-sm" onclick="switchView('upload')" aria-label="Chiudi Archivio">✕ Chiudi</button>
+    </div>
+
     <div class="card">
       <div class="card-title">
         <span>Archivio Bollette Analizzate</span>
@@ -1469,6 +2176,7 @@
   var STORAGE_KEY_LOCATION = 'bollette_pro_user_location';
   var STORAGE_KEY_FORWARDS = 'bollette_pro_arera_forwards_v1';
   var STORAGE_KEY_VAR_MODE = 'bollette_pro_var_mode_v1';
+  var STORAGE_KEY_BONUS_MODE = 'bollette_pro_bonus_mode_v1';
   var STORAGE_KEY_SAVED_OFFERS = 'bollette_pro_saved_offers_v1';
   window._bpTop3Cache = {};
   var DEFAULT_ARERA_FORWARDS = {
@@ -2058,6 +2766,19 @@
     }
   };
 
+  function getIncludeBonusMode() {
+    var m = safeGetStorage(STORAGE_KEY_BONUS_MODE);
+    return m === 'with';
+  }
+
+  window.setIncludeBonusMode = function(mode) {
+    var clean = (mode === 'with') ? 'with' : 'without';
+    safeSetStorage(STORAGE_KEY_BONUS_MODE, clean);
+    if (currentReport && currentReport.extracted && currentReport.market) {
+      renderReport(currentReport);
+    }
+  };
+
   function populateForwardsSettingsUI() {
     var fw = getActiveForwards();
     var lbls = fw.labels || DEFAULT_ARERA_FORWARDS.labels;
@@ -2269,6 +2990,27 @@
     }
     var apiKey = getApiKey();
     if (!apiKey) {
+      if (record && record.extracted && record.extracted.modalita_inserimento === 'manuale_guidato') {
+        try {
+          var normalizedManualEx = normalizeExtractedData(record.extracted);
+          var refreshedManualMarket = buildDeterministicMarketAnalysis(normalizedManualEx);
+          var refreshedManualRec = {
+            id: String(record.id),
+            createdAt: record.createdAt,
+            updatedAt: new Date().toISOString(),
+            extracted: normalizedManualEx,
+            market: refreshedManualMarket
+          };
+          await saveAnalysisToDB(refreshedManualRec);
+          await loadHistoryList();
+          await renderReport(refreshedManualRec);
+          switchView('report');
+        } catch (mErr) {
+          console.error(mErr);
+          alert('Errore durante il ricalcolo locale: ' + (mErr.message || mErr));
+        }
+        return;
+      }
       openApiModal();
       return;
     }
@@ -3831,7 +4573,7 @@
       ? (getEffectiveVariableBase(isGas) + parseFlexibleNumber(offer.spread))
       : (isGas ? parseFlexibleNumber(offer.prezzoSmc) : parseFlexibleNumber(offer.prezzoNetto));
     var qFix = parseFlexibleNumber(offer.quotaFissaAnno) || 0;
-    var bonus = parseFlexibleNumber(offer.bonusAnno) || 0;
+    var bonus = getIncludeBonusMode() ? (parseFlexibleNumber(offer.bonusAnno) || 0) : 0;
     if (isNaN(rawP)) rawP = 0;
     var effectiveFixed = qFix - (bonus > 0 ? bonus : 0);
     if (isGas) {
@@ -3860,7 +4602,7 @@
 
     var isNonDom = isNonDomesticSupply(ex);
     if (titleEl) {
-      titleEl.textContent = (isNonDom ? '🏢 Le 3 migliori offerte ' : '🏆 Le 3 migliori offerte ') + supplyTitle + (isNonDom ? ' Altri Usi / Impresa' : '') + ' per i tuoi consumi (📍 ' + activeZone + ')';
+      titleEl.textContent = (isNonDom ? '🏢 Le 5 migliori offerte ' : '🏆 Le 5 migliori offerte ') + supplyTitle + (isNonDom ? ' Altri Usi / Impresa' : '') + ' per i tuoi consumi (📍 ' + activeZone + ')';
     }
 
     var varKey = isNonDom
@@ -3879,11 +4621,11 @@
         var diff = (estTot !== null && totAttuale > 0) ? Math.round((estTot - totAttuale) * 100) / 100 : null;
         return { offer: o, origIdx: origIdx, estTot: estTot, diff: diff };
       });
-      // Ordina automaticamente tutte le offerte reali ARERA dalla più conveniente sul consumo reale dell'utente e mostra le migliori 3!
+      // Ordina automaticamente tutte le offerte reali ARERA dalla più conveniente sul consumo reale dell'utente e mostra le migliori 5!
       if (hasConsumo) {
         enriched.sort(function(a, b) { return (a.estTot || 0) - (b.estTot || 0); });
       }
-      var cards = enriched.slice(0, 3).map(function(item, rankIdx) {
+      var cards = enriched.slice(0, 5).map(function(item, rankIdx) {
         var o = item.offer;
         var p = isGas ? o.prezzoSmc : o.prezzoNetto;
         var isWinner = rankIdx === 0 && item.diff !== null && item.diff < -10;
@@ -3913,9 +4655,14 @@
           penaltyBadgeHtml = ' <span style="display:inline-block; font-size:0.68rem; font-weight:700; padding:1px 7px; border-radius:999px; vertical-align:middle; margin-left:4px; background:#dcfce7; color:#166534;">✓ Senza penali</span>';
         }
         var metaLine = [];
+        var includeBonusNow = getIncludeBonusMode();
         if (o.codice) metaLine.push('Cod. ' + o.codice);
         if (o.scadenza) metaLine.push('Scad. ' + o.scadenza);
-        if (o.bonusAnno > 0) metaLine.push('🎁 Bonus 1° anno -' + formatEur(o.bonusAnno));
+        if (o.bonusAnno > 0) {
+          metaLine.push(includeBonusNow
+            ? ('🎁 Bonus 1° anno -' + formatEur(o.bonusAnno))
+            : ('🎁 Bonus 1° anno -' + formatEur(o.bonusAnno) + ' (non detratto)'));
+        }
         var safeOfferUrl = sanitizeHttpUrl(o.url);
         var offerLinkHtml = safeOfferUrl
           ? ' • <a href="' + escapeHtml(safeOfferUrl) + '" target="_blank" rel="noopener noreferrer">Sito offerta ↗</a>'
@@ -3950,7 +4697,7 @@
           prezzoUnitario: p,
           spread: o.spread != null ? o.spread : null,
           quotaFissaAnno: o.quotaFissaAnno || 0,
-          bonusAnno: o.bonusAnno || 0,
+          bonusAnno: includeBonusNow ? (o.bonusAnno || 0) : 0,
           penaleRecesso: o.penaleRecesso,
           penaleRecessoDesc: o.penaleRecessoDesc || '',
           priceFootTxt: priceFootTxt,
@@ -3964,7 +4711,7 @@
             '<div><strong>#' + (rankIdx + 1) + ' ' + escapeHtml(o.nome) + '</strong>' + fasciaBadgeHtml + penaltyBadgeHtml + metaHtml + '</div>' +
             '<div class="top3-card-cost">' +
               (item.estTot !== null ? '<strong>' + formatEur(item.estTot) + '/anno</strong>' : '') +
-              (item.estTot === 0 && o.bonusAnno > 0 ? '<span style="font-size:0.68rem;color:var(--muted);display:block;">bonus &gt; costi: azzerato a 0 €</span>' : '') +
+              (item.estTot === 0 && includeBonusNow && o.bonusAnno > 0 ? '<span style="font-size:0.68rem;color:var(--muted);display:block;">bonus &gt; costi: azzerato a 0 €</span>' : '') +
               diffHtml +
             '</div>' +
           '</div>' +
@@ -3987,15 +4734,28 @@
 
     var idxName = isGas ? 'PSV' : 'PUN';
     var varMode = getVariableCalcMode();
+    var includeBonus = getIncludeBonusMode();
     var effBaseStr = formatNum(getEffectiveVariableBase(isGas), 4);
     var fwObj = getActiveForwards();
     var modeToggleHtml =
-      '<div class="no-print" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-bottom:8px;">' +
-        '<span style="font-size:0.72rem; color:var(--muted); font-weight:700;">Base Variabile:</span>' +
-        '<button type="button" class="btn btn-sm ' + (varMode === 'forward' ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 8px; font-size:0.71rem; width:auto;" onclick="setVariableCalcMode(\'forward\')">📈 Forward ARERA (4 trim.)</button>' +
-        '<button type="button" class="btn btn-sm ' + (varMode === 'spot' ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 8px; font-size:0.71rem; width:auto;" onclick="setVariableCalcMode(\'spot\')">📅 Indice reale (' + escapeHtml(OFFICIAL_REF.meseChiusoRif || 'Nov. 2026') + ')</button>' +
+      '<div class="no-print" style="display:flex; flex-direction:column; gap:6px; margin-bottom:10px;">' +
+        '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">' +
+          '<span style="font-size:0.72rem; color:var(--muted); font-weight:700;">Base Variabile:</span>' +
+          '<button type="button" class="btn btn-sm ' + (varMode === 'forward' ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 8px; font-size:0.71rem; width:auto;" onclick="setVariableCalcMode(\'forward\')">📈 Forward ARERA (4 trim.)</button>' +
+          '<button type="button" class="btn btn-sm ' + (varMode === 'spot' ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 8px; font-size:0.71rem; width:auto;" onclick="setVariableCalcMode(\'spot\')">📅 Indice reale (' + escapeHtml(OFFICIAL_REF.meseChiusoRif || 'Nov. 2026') + ')</button>' +
+        '</div>' +
+        '<div style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;">' +
+          '<span style="font-size:0.72rem; color:var(--muted); font-weight:700;">Bonus 1° anno:</span>' +
+          '<button type="button" class="btn btn-sm ' + (!includeBonus ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 8px; font-size:0.71rem; width:auto;" onclick="setIncludeBonusMode(\'without\')">🏷️ Solo prezzo puro (come Portale Offerte)</button>' +
+          '<button type="button" class="btn btn-sm ' + (includeBonus ? 'btn-primary' : 'btn-outline') + '" style="padding:2px 8px; font-size:0.71rem; width:auto;" onclick="setIncludeBonusMode(\'with\')">🎁 Includi bonus 1° anno</button>' +
+        '</div>' +
+        '<div style="font-size:0.73rem; line-height:1.42; padding:7px 10px; border-radius:8px; background:' + (includeBonus ? '#fffbeb' : '#f0f9ff') + '; border:1px solid ' + (includeBonus ? '#fde68a' : '#bae6fd') + '; color:' + (includeBonus ? '#92400e' : '#0c4a6e') + ';">' +
+          (includeBonus
+            ? '<strong>🎁 Con bonus 1° anno:</strong> detrae gli sconti promozionali del primo anno presenti nell\'XML ARERA (spesso condizionati a bolletta web/SDD o con penale di recesso). Mostra il minimo del 1° anno, ma dal 2° anno si paga il prezzo pieno.'
+            : '<strong>ℹ️ Solo prezzo puro (allineato al Portale Offerte ARERA):</strong> esclude gli sconti condizionati del 1° anno, proprio come la classifica standard del Portale Offerte. Mostra il costo reale e strutturale dell\'offerta (anche dal 2° anno).') +
+        '</div>' +
       '</div>';
-    var varColHtml = buildColumnHtml('📉 Top 3 Prezzo Variabile (' + idxName + ')', varKey);
+    var varColHtml = buildColumnHtml('📉 Top 5 Prezzo Variabile (' + idxName + ')', varKey);
     var formulaNote = isGas
       ? 'PSV + α (spread)'
       : '(PUN + α) × 1,10 perdite + CDISPd';
@@ -4007,7 +4767,7 @@
       openDataBadge +
       modeToggleHtml +
       '<div class="top3-cols">' +
-        buildColumnHtml('🔒 Top 3 Prezzo Fisso (Open Data ARERA)', fixKey) +
+        buildColumnHtml('🔒 Top 5 Prezzo Fisso (Open Data ARERA)', fixKey) +
         varColHtml +
       '</div>' +
       '<div style="font-size:0.74rem; color:var(--muted); margin-top:8px; line-height:1.45;">' +
@@ -4889,13 +5649,14 @@
         if (est < bestVarCost) { bestVarCost = est; bestVarOffer = o; }
       });
       if (bestVarOffer) {
-        var effVarQuota = (parseFlexibleNumber(bestVarOffer.quotaFissaAnno) || 0) - (parseFlexibleNumber(bestVarOffer.bonusAnno) > 0 ? parseFlexibleNumber(bestVarOffer.bonusAnno) : 0);
+        var varBonusApplied = (getIncludeBonusMode() && parseFlexibleNumber(bestVarOffer.bonusAnno) > 0) ? parseFlexibleNumber(bestVarOffer.bonusAnno) : 0;
+        var effVarQuota = (parseFlexibleNumber(bestVarOffer.quotaFissaAnno) || 0) - varBonusApplied;
         var dynVarP = (bestVarOffer.spread != null && !isNaN(parseFlexibleNumber(bestVarOffer.spread)))
           ? (getEffectiveVariableBase(isGas) + parseFlexibleNumber(bestVarOffer.spread))
           : (isGas ? bestVarOffer.prezzoSmc : bestVarOffer.prezzoNetto);
         rawScen[2] = {
           nome: '3. Migliore Tariffa Variabile (Open Data ARERA)',
-          dettaglio_tariffa: bestVarOffer.nome + (bestVarOffer.codice ? ' • Cod. ' + bestVarOffer.codice : '') + (bestVarOffer.bonusAnno > 0 ? ' • Bonus 1° anno -' + formatEur(bestVarOffer.bonusAnno) : ''),
+          dettaglio_tariffa: bestVarOffer.nome + (bestVarOffer.codice ? ' • Cod. ' + bestVarOffer.codice : '') + (varBonusApplied > 0 ? ' • Bonus 1° anno -' + formatEur(varBonusApplied) : ''),
           prezzo_unitario_applicato: dynVarP,
           prezzo_include_perdite: isGas ? null : false,
           dispacciamento_applicato: isGas ? null : !Boolean(bestVarOffer.includeDisp),
@@ -4915,10 +5676,11 @@
         if (est < bestFixCost) { bestFixCost = est; bestFixOffer = o; }
       });
       if (bestFixOffer) {
-        var effFixQuota = (parseFlexibleNumber(bestFixOffer.quotaFissaAnno) || 0) - (parseFlexibleNumber(bestFixOffer.bonusAnno) > 0 ? parseFlexibleNumber(bestFixOffer.bonusAnno) : 0);
+        var fixBonusApplied = (getIncludeBonusMode() && parseFlexibleNumber(bestFixOffer.bonusAnno) > 0) ? parseFlexibleNumber(bestFixOffer.bonusAnno) : 0;
+        var effFixQuota = (parseFlexibleNumber(bestFixOffer.quotaFissaAnno) || 0) - fixBonusApplied;
         rawScen[3] = {
           nome: '4. Migliore Tariffa Prezzo Fisso (Open Data ARERA)',
-          dettaglio_tariffa: bestFixOffer.nome + (bestFixOffer.codice ? ' • Cod. ' + bestFixOffer.codice : '') + (bestFixOffer.bonusAnno > 0 ? ' • Bonus 1° anno -' + formatEur(bestFixOffer.bonusAnno) : ''),
+          dettaglio_tariffa: bestFixOffer.nome + (bestFixOffer.codice ? ' • Cod. ' + bestFixOffer.codice : '') + (fixBonusApplied > 0 ? ' • Bonus 1° anno -' + formatEur(fixBonusApplied) : ''),
           prezzo_unitario_applicato: isGas ? bestFixOffer.prezzoSmc : bestFixOffer.prezzoNetto,
           prezzo_include_perdite: isGas ? null : Boolean(bestFixOffer.includePerdite),
           dispacciamento_applicato: isGas ? null : !Boolean(bestFixOffer.includeDisp),
@@ -5247,6 +6009,27 @@
     }
     var apiKey = getApiKey();
     if (!apiKey) {
+      if (record && record.extracted && record.extracted.modalita_inserimento === 'manuale_guidato') {
+        try {
+          var normalizedManualEx = normalizeExtractedData(record.extracted);
+          var refreshedManualMarket = buildDeterministicMarketAnalysis(normalizedManualEx);
+          var refreshedManualRec = {
+            id: String(record.id),
+            createdAt: record.createdAt,
+            updatedAt: new Date().toISOString(),
+            extracted: normalizedManualEx,
+            market: refreshedManualMarket
+          };
+          await saveAnalysisToDB(refreshedManualRec);
+          await loadHistoryList();
+          await renderReport(refreshedManualRec);
+          switchView('report');
+        } catch (mErr) {
+          console.error(mErr);
+          alert('Errore durante il ricalcolo locale: ' + (mErr.message || mErr));
+        }
+        return;
+      }
       openApiModal();
       return;
     }
@@ -5376,6 +6159,10 @@
         'Nota privacy: alcuni dati anagrafici (nome, CF, POD, contratto) possono essere stati oscurati con rettangoli neri o etichette [OSCURATO]; ignora tali oscuramenti e concentrati su consumi, tariffe e importi.\n' +
         'REGOLA ANTI-INVENZIONE: Estrai SOLO dati effettivamente presenti o ricavabili con certezza aritmetica dalla bolletta. Se un dato manca, scrivi "Non rilevato" (per testi) o null (per numeri).\n' +
         'SEPARAZIONE QUOTA VARIABILE E QUOTA FISSA: in "prezzo_materia_prima_unitario" inserisci ESCLUSIVAMENTE la componente variabile legata ai consumi (€/Smc o €/kWh), SENZA MAI includere la quota fissa mensile di vendita (PCV/QVD). La quota fissa va SOLO in "quota_fissa_vendita_mensile" (€/mese). Se in bolletta è riportato solo il totale della "Spesa per la materia gas/energia" (variabile + fissa insieme), sottrai la quota fissa prima di dividere per i consumi; se non è possibile scorporarla, scrivi null in "prezzo_materia_prima_unitario".\n' +
+        'REGOLA SCONTRINO DELL\'ENERGIA ARERA (BOLLETTE DAL 07/2025): Se la bolletta contiene lo "Scontrino dell\'energia" (sezioni QUOTA CONSUMI e QUOTA FISSA E QUOTA POTENZA), NON copiare MAI le righe totali in grassetto ("Quota consumi" o "Quota fissa") che includono anche rete e oneri! Estrai OBBLIGATORIAMENTE:\n' +
+        '  - in "prezzo_materia_prima_unitario": il valore nella colonna PREZZO MEDIO della sottovoce "di cui spesa per la vendita di energia elettrica" (o "di cui spesa per la vendita di gas naturale") sotto QUOTA CONSUMI (es. 0.262702 €/kWh, MAI 0.310559 €/kWh che somma rete+oneri);\n' +
+        '  - in "quota_fissa_vendita_mensile": il valore nella colonna PREZZO MEDIO (€/mese) della sottovoce "di cui spesa per la vendita di energia elettrica / gas naturale" sotto Quota fissa (mantenendo il segno negativo se STG, es. -6.029607; MAI la riga totale Quota fissa, MAI rete/oneri, MAI Quota potenza);\n' +
+        '  - per la Luce, quando leggi "prezzo_materia_prima_unitario" dalla sottovoce "di cui spesa per la vendita di energia elettrica" dello Scontrino dell\'energia, imposta SEMPRE "include_perdite_rete": true e "prezzo_include_dispacciamento": true (perché quel prezzo medio include già perdite di rete e dispacciamento).\n' +
         'Per l\'Energia Elettrica imposta "prezzo_include_dispacciamento": true se "prezzo_materia_prima_unitario" include già il dispacciamento (PD/CDISPd), false se è il solo prezzo puro dell\'energia (PE o PUN+spread senza dispacciamento), null per il Gas o se non determinabile.\n' +
         'Imposta "iva_agevolata_10": true se si tratta di un\'utenza non domestica/impresa/altri usi a cui in bolletta risulta applicata l\'IVA agevolata al 10% (es. imprese manifatturiere/estrattive/agricole, alberghi/strutture ricettive, consorzi irrigui); false altrimenti.\n' +
         'Per periodo_inizio e periodo_fine usa il formato ISO YYYY-MM-DD ogni volta che la data è leggibile.\n' +
@@ -5470,6 +6257,582 @@
       activeAbortController = null;
       updateAnalyzeBtnState();
       loader.style.display = 'none';
+    }
+  };
+
+  // --- WIZARD INSERIMENTO GUIDATO (ZERO AI / 100% OFFLINE) ---
+  var mwState = {
+    step: 1,
+    supply: 'luce',
+    priceSource: 'scontrino'
+  };
+
+  window.openManualWizard = function() {
+    switchView('upload');
+    var card = document.getElementById('manualWizardCard');
+    var btn = document.getElementById('btnOpenManualWizard');
+    if (card) {
+      card.style.display = 'block';
+      if (btn) btn.classList.add('active-mode');
+      mwApplySupplyUI();
+      mwUpdateStepPills();
+      setTimeout(function() {
+        card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 40);
+    }
+  };
+
+  window.closeManualWizard = function() {
+    var card = document.getElementById('manualWizardCard');
+    var btn = document.getElementById('btnOpenManualWizard');
+    if (card) card.style.display = 'none';
+    if (btn) btn.classList.remove('active-mode');
+  };
+
+  function mwUpdateStepPills() {
+    for (var i = 1; i <= 4; i++) {
+      var pane = document.getElementById('mwStep' + i);
+      var pill = document.getElementById('mwPill' + i);
+      if (pane) pane.classList.toggle('active', i === mwState.step);
+      if (pill) {
+        pill.classList.remove('active', 'done');
+        if (i === mwState.step) pill.classList.add('active');
+        else if (i < mwState.step) pill.classList.add('done');
+      }
+    }
+    if (mwState.step === 3) {
+      mwSyncPeriodToStep3();
+      mwUpdateStep3Preview();
+    }
+    if (mwState.step === 4) {
+      mwRenderSummary();
+    }
+  }
+
+  window.mwGoToStep = function(targetStep) {
+    var s = parseInt(targetStep, 10);
+    if (isNaN(s) || s < 1 || s > 4) return;
+    if (s > mwState.step) {
+      for (var k = mwState.step; k < s; k++) {
+        var err = mwValidateStep(k);
+        if (err) {
+          alert(err);
+          mwState.step = k;
+          mwUpdateStepPills();
+          return;
+        }
+      }
+    }
+    mwState.step = s;
+    mwUpdateStepPills();
+  };
+
+  window.mwNextStep = function() {
+    var err = mwValidateStep(mwState.step);
+    if (err) {
+      alert(err);
+      return;
+    }
+    if (mwState.step < 4) {
+      mwState.step += 1;
+      mwUpdateStepPills();
+      var card = document.getElementById('manualWizardCard');
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  window.mwPrevStep = function() {
+    if (mwState.step > 1) {
+      mwState.step -= 1;
+      mwUpdateStepPills();
+    }
+  };
+
+  function mwApplySupplyUI() {
+    var isGas = mwState.supply === 'gas';
+    var unitShort = isGas ? 'Smc' : 'kWh';
+    var btnL = document.getElementById('mwBtnLuce');
+    var btnG = document.getElementById('mwBtnGas');
+    if (btnL) btnL.classList.toggle('selected', !isGas);
+    if (btnG) btnG.classList.toggle('selected', isGas);
+
+    document.querySelectorAll('.mw-unit-lbl').forEach(function(el) { el.textContent = unitShort + '/anno'; });
+    document.querySelectorAll('.mw-unit-short').forEach(function(el) { el.textContent = unitShort; });
+    document.querySelectorAll('.mw-unit-price').forEach(function(el) { el.textContent = '€/' + unitShort; });
+
+    var annEl = document.getElementById('mwAnnualConsumption');
+    var perEl = document.getElementById('mwPeriodConsumption');
+    var scPriceEl = document.getElementById('mwScontrinoUnitPrice');
+    var scFixEl = document.getElementById('mwScontrinoFixedFee');
+    var bxPriceEl = document.getElementById('mwBoxUnitPrice');
+    if (annEl) annEl.placeholder = isGas ? 'Es. 1100' : 'Es. 2700';
+    if (perEl) perEl.placeholder = isGas ? 'Es. 180' : 'Es. 322';
+    if (scPriceEl) scPriceEl.placeholder = isGas ? 'Es. 0,5200' : 'Es. 0,262702';
+    if (scFixEl) scFixEl.placeholder = isGas ? 'Es. 10,00' : 'Es. 10,00 oppure -6,029607 (STG)';
+    if (bxPriceEl) bxPriceEl.placeholder = isGas ? 'Es. 0,4800' : 'Es. 0,1450';
+
+    var powWrap = document.getElementById('mwPowerFieldWrap');
+    var pcsWrap = document.getElementById('mwGasPcsFieldWrap');
+    if (powWrap) powWrap.style.display = isGas ? 'none' : 'block';
+    if (pcsWrap) pcsWrap.style.display = isGas ? 'block' : 'none';
+
+    var scLuceNote = document.getElementById('mwScontrinoLuceAutoNote');
+    var bxLuceFlags = document.getElementById('mwBoxLuceFlags');
+    if (scLuceNote) scLuceNote.style.display = isGas ? 'none' : 'block';
+    if (bxLuceFlags) bxLuceFlags.style.display = isGas ? 'none' : 'flex';
+
+    var venditaLabel = isGas
+      ? '"di cui spesa per la vendita di gas naturale"'
+      : '"di cui spesa per la vendita di energia elettrica"';
+    ['mwLblVenditaConsumi', 'mwWhereVenditaConsumi', 'mwLblVenditaFissa', 'mwWhereVenditaFissa'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el) el.textContent = venditaLabel;
+    });
+    var sezFissa = document.getElementById('mwWhereSezFissa');
+    if (sezFissa) sezFissa.textContent = isGas ? 'QUOTA FISSA' : 'QUOTA FISSA E QUOTA POTENZA';
+    var hintFissa = document.getElementById('mwHintExampleFissa');
+    if (hintFissa) {
+      hintFissa.innerHTML = isGas
+        ? '(es. <code>10,00 €/mese</code> o <code>4,62 €/mese</code> in Tutela Vulnerabili)'
+        : '(es. <code>10,00 €/mese</code>, oppure con segno meno in STG es. <code>-6,029607 €/mese</code>)';
+    }
+    var warnFissa = document.getElementById('mwWarnFissaScontrino');
+    if (warnFissa) {
+      warnFissa.innerHTML = isGas
+        ? '⚠️ <strong>Non copiare</strong> la riga <em>Quota fissa</em> totale né <em>"di cui spesa per la rete e gli oneri generali di sistema"</em>: rete e oneri sono tariffe uguali per tutti e l\'app li calcola già da sola.'
+        : '⚠️ <strong>Non copiare</strong> la riga <em>Quota fissa</em> totale, né <em>"di cui spesa per la rete e gli oneri generali di sistema"</em>, né la <strong>Quota potenza</strong> (<code>€/kW/mese</code>): rete, oneri e potenza sono tariffe uguali per tutti e l\'app le calcola già da sola.';
+    }
+
+    var exSc = document.getElementById('mwHintExampleScontrino');
+    var exBx = document.getElementById('mwHintExampleBox');
+    if (exSc) exSc.innerHTML = isGas ? '(es. <code>0,5200 €/Smc</code>)' : '(es. <code>0,262702 €/kWh</code>)';
+    if (exBx) exBx.innerHTML = isGas ? '(es. <code>0,4800 €/Smc</code> fisso, oppure PSV + spread)' : '(es. <code>0,1450 €/kWh</code> fisso, oppure PUN + spread)';
+
+    mwUpdateStep2Hint();
+    mwUpdateStep3Preview();
+  }
+
+  window.mwSelectSupply = function(type) {
+    mwState.supply = (type === 'gas') ? 'gas' : 'luce';
+    mwApplySupplyUI();
+  };
+
+  window.mwOnClientTypeChange = function() {
+    var sel = document.getElementById('mwClientType');
+    var box = document.getElementById('mwNonDomIvaBox');
+    if (!sel || !box) return;
+    var val = sel.value || '';
+    var isNonDom = /altri usi|non domestico|impresa/i.test(val);
+    box.style.display = isNonDom ? 'block' : 'none';
+    if (!isNonDom) {
+      var chk = document.getElementById('mwIvaAgevolata10');
+      if (chk) chk.checked = false;
+    }
+  };
+
+  window.mwUpdateStep2Hint = function() {
+    var hintEl = document.getElementById('mwStep2EstimateHint');
+    if (!hintEl) return;
+    var unit = mwState.supply === 'gas' ? 'Smc' : 'kWh';
+    var ann = parseFlexibleNumber(document.getElementById('mwAnnualConsumption').value);
+    var per = parseFlexibleNumber(document.getElementById('mwPeriodConsumption').value);
+    var months = parseFlexibleNumber(document.getElementById('mwPeriodMonths').value) || 2;
+    if ((isNaN(ann) || ann <= 0) && !isNaN(per) && per > 0 && months > 0) {
+      var estAnnual = Math.round((per / months) * 12);
+      hintEl.className = 'mw-live-preview ok';
+      hintEl.innerHTML = '📊 <strong>Consumo annuo stimato:</strong> circa <strong>' + formatNum(estAnnual, 0) + ' ' + unit + '/anno</strong> (calcolato da ' + formatNum(per, 0) + ' ' + unit + ' su ' + months + ' ' + (months === 1 ? 'mese' : 'mesi') + ').';
+      hintEl.style.display = 'block';
+    } else {
+      hintEl.style.display = 'none';
+    }
+  };
+
+  window.mwSyncPeriodToStep3 = function() {
+    var step2Per = (document.getElementById('mwPeriodConsumption').value || '').trim();
+    var invPerEl = document.getElementById('mwInvPeriodCons');
+    var step2M = (document.getElementById('mwPeriodMonths').value || '2').trim();
+    var invMEl = document.getElementById('mwInvMonths');
+    if (invPerEl && !invPerEl.value.trim() && step2Per) {
+      invPerEl.value = step2Per;
+    }
+    if (invMEl && step2M) {
+      invMEl.value = step2M;
+    }
+  };
+
+  window.mwSelectPriceSource = function(mode) {
+    mwState.priceSource = (mode === 'box' || mode === 'inverse') ? mode : 'scontrino';
+    var tabS = document.getElementById('mwSrcScontrino');
+    var tabB = document.getElementById('mwSrcBox');
+    var tabI = document.getElementById('mwSrcInverse');
+    if (tabS) tabS.classList.toggle('selected', mwState.priceSource === 'scontrino');
+    if (tabB) tabB.classList.toggle('selected', mwState.priceSource === 'box');
+    if (tabI) tabI.classList.toggle('selected', mwState.priceSource === 'inverse');
+
+    var pS = document.getElementById('mwPriceModeScontrino');
+    var pB = document.getElementById('mwPriceModeBox');
+    var pI = document.getElementById('mwPriceModeInverse');
+    if (pS) pS.style.display = mwState.priceSource === 'scontrino' ? 'block' : 'none';
+    if (pB) pB.style.display = mwState.priceSource === 'box' ? 'block' : 'none';
+    if (pI) pI.style.display = mwState.priceSource === 'inverse' ? 'block' : 'none';
+
+    if (mwState.priceSource === 'inverse') mwSyncPeriodToStep3();
+    mwUpdateStep3Preview();
+  };
+
+  function mwReadStep3Prices() {
+    var isGas = mwState.supply === 'gas';
+    var unitPrice = NaN;
+    var fixedMonthly = NaN;
+    var includePerdite = isGas ? null : true;
+    var includeDisp = isGas ? null : true;
+    var sourceLabel = 'Scontrino dell\'energia';
+
+    if (mwState.priceSource === 'scontrino') {
+      unitPrice = parseFlexibleNumber(document.getElementById('mwScontrinoUnitPrice').value);
+      var rawFix = parseFlexibleNumber(document.getElementById('mwScontrinoFixedFee').value);
+      var fixUnit = document.getElementById('mwScontrinoFixedUnit').value;
+      fixedMonthly = isNaN(rawFix) ? NaN : (fixUnit === 'year' ? rawFix / 12 : rawFix);
+      includePerdite = isGas ? null : true;
+      includeDisp = isGas ? null : true;
+      sourceLabel = 'Scontrino dell\'energia ARERA';
+    } else if (mwState.priceSource === 'box') {
+      unitPrice = parseFlexibleNumber(document.getElementById('mwBoxUnitPrice').value);
+      var rawBoxFix = parseFlexibleNumber(document.getElementById('mwBoxFixedFee').value);
+      var boxFixUnit = document.getElementById('mwBoxFixedUnit').value;
+      fixedMonthly = isNaN(rawBoxFix) ? NaN : (boxFixUnit === 'year' ? rawBoxFix / 12 : rawBoxFix);
+      includePerdite = isGas ? null : Boolean(document.getElementById('mwBoxIncludePerdite').checked);
+      includeDisp = isGas ? null : Boolean(document.getElementById('mwBoxIncludeDisp').checked);
+      sourceLabel = 'Box dell\'offerta / Preventivo';
+    } else {
+      var matTot = parseFlexibleNumber(document.getElementById('mwInvMateriaTot').value);
+      var perCons = parseFlexibleNumber(document.getElementById('mwInvPeriodCons').value);
+      var invFixM = parseFlexibleNumber(document.getElementById('mwInvFixedMonthly').value);
+      if (isNaN(invFixM)) invFixM = 0;
+      var invM = parseFlexibleNumber(document.getElementById('mwInvMonths').value);
+      if (isNaN(invM) || invM <= 0) invM = 2;
+      if (!isNaN(matTot) && matTot > 0 && !isNaN(perCons) && perCons > 0) {
+        var varTot = matTot - (invFixM * invM);
+        unitPrice = varTot > 0 ? (varTot / perCons) : NaN;
+      }
+      fixedMonthly = invFixM;
+      includePerdite = isGas ? null : true;
+      includeDisp = isGas ? null : true;
+      sourceLabel = 'Calcolo inverso da totale materia prima';
+    }
+
+    return {
+      unitPrice: !isNaN(unitPrice) && unitPrice > 0 ? Math.round(unitPrice * 100000) / 100000 : NaN,
+      fixedMonthly: !isNaN(fixedMonthly) ? Math.round(fixedMonthly * 100) / 100 : NaN,
+      includePerdite: includePerdite,
+      includeDisp: includeDisp,
+      sourceLabel: sourceLabel
+    };
+  }
+
+  window.mwUpdateStep3Preview = function() {
+    var box = document.getElementById('mwStep3Preview');
+    if (!box) return;
+    var isGas = mwState.supply === 'gas';
+    var unit = isGas ? 'Smc' : 'kWh';
+    var p = mwReadStep3Prices();
+
+    if (isNaN(p.unitPrice)) {
+      box.style.display = 'none';
+      return;
+    }
+
+    var warnMsg = '';
+    if (!isGas && p.unitPrice > 1.5) {
+      warnMsg = '⚠️ Attenzione: ' + formatNum(p.unitPrice, 4) + ' €/kWh sembra molto alto — controlla di aver usato la virgola decimale (es. 0,185 invece di 18,5).';
+    } else if (isGas && p.unitPrice > 4.0) {
+      warnMsg = '⚠️ Attenzione: ' + formatNum(p.unitPrice, 4) + ' €/Smc sembra molto alto — controlla la virgola decimale (es. 0,52 invece di 52).';
+    }
+
+    var fixAnn = !isNaN(p.fixedMonthly) ? (p.fixedMonthly * 12) : null;
+    var luceNote = !isGas
+      ? (' • Perdite 10%: <strong>' + (p.includePerdite ? 'già incluse' : 'verranno aggiunte (+10%)') + '</strong> • Dispacciamento: <strong>' + (p.includeDisp ? 'già incluso' : 'verrà aggiunto (CDISPd)') + '</strong>')
+      : '';
+
+    box.className = 'mw-live-preview ' + (warnMsg ? 'warn' : 'ok');
+    box.innerHTML =
+      (warnMsg ? ('<div style="margin-bottom:5px; font-weight:700;">' + warnMsg + '</div>') : '') +
+      '✅ <strong>Riepilogo prezzi rilevati (' + p.sourceLabel + '):</strong> ' +
+      '<strong>' + formatNum(p.unitPrice, 4) + ' €/' + unit + '</strong>' +
+      (fixAnn !== null ? (' + Quota fissa <strong>' + formatEur(p.fixedMonthly) + '/mese</strong> (' + formatEur(fixAnn) + '/anno)') : ' (inserisci anche la quota fissa di vendita)') +
+      luceNote;
+    box.style.display = 'block';
+  };
+
+  function mwValidateStep(stepNum) {
+    if (stepNum === 2) {
+      var ann = parseFlexibleNumber(document.getElementById('mwAnnualConsumption').value);
+      var per = parseFlexibleNumber(document.getElementById('mwPeriodConsumption').value);
+      if ((isNaN(ann) || ann <= 0) && (isNaN(per) || per <= 0)) {
+        return 'Inserisci il Consumo annuo oppure il Consumo fatturato nella singola bolletta per continuare.';
+      }
+    }
+    if (stepNum === 3) {
+      var p = mwReadStep3Prices();
+      if (isNaN(p.unitPrice) || p.unitPrice <= 0) {
+        if (mwState.priceSource === 'inverse') {
+          return 'Inserisci il totale "Spesa per la materia" (IVA esclusa) e i consumi fatturati della bolletta (assicurati che il totale sia maggiore della sola quota fissa).';
+        }
+        return 'Inserisci un prezzo unitario valido per la materia prima (es. ' + (mwState.supply === 'gas' ? '0,5200' : '0,1850') + ').';
+      }
+      if (isNaN(p.fixedMonthly)) {
+        return 'Inserisci la quota fissa di vendita (scrivi 0 se la tua offerta non ha quota fissa).';
+      }
+    }
+    return null;
+  }
+
+  function mwRenderSummary() {
+    var grid = document.getElementById('mwSummaryGrid');
+    if (!grid) return;
+    var isGas = mwState.supply === 'gas';
+    var unit = isGas ? 'Smc' : 'kWh';
+    var ann = parseFlexibleNumber(document.getElementById('mwAnnualConsumption').value);
+    var per = parseFlexibleNumber(document.getElementById('mwPeriodConsumption').value);
+    var months = parseFlexibleNumber(document.getElementById('mwPeriodMonths').value) || 2;
+    var estAnn = (!isNaN(ann) && ann > 0) ? ann : ((!isNaN(per) && per > 0) ? Math.round((per / months) * 12) : null);
+    var p = mwReadStep3Prices();
+    var supplier = (document.getElementById('mwSupplier').value || '').trim() || 'Non specificato';
+    var clientType = document.getElementById('mwClientType').value || 'Domestico residente';
+
+    var items = [
+      { l: 'Fornitura', v: isGas ? '🔥 Gas Naturale' : '⚡ Energia Elettrica' },
+      { l: 'Tipologia Cliente', v: clientType },
+      { l: 'Fornitore', v: supplier },
+      { l: 'Consumo Annuo', v: estAnn ? (formatNum(estAnn, 0) + ' ' + unit + ((!isNaN(ann) && ann > 0) ? '' : ' (stimato)')) : 'N/D' },
+      { l: 'Prezzo Materia Prima', v: !isNaN(p.unitPrice) ? (formatNum(p.unitPrice, 4) + ' €/' + unit) : 'N/D' },
+      { l: 'Quota Fissa Vendita', v: !isNaN(p.fixedMonthly) ? (formatEur(p.fixedMonthly) + '/mese (' + formatEur(p.fixedMonthly * 12) + '/anno)') : 'N/D' }
+    ];
+    grid.innerHTML = items.map(function(it) {
+      return '<div class="mw-summary-item"><span>' + escapeHtml(it.l) + '</span><strong>' + escapeHtml(it.v) + '</strong></div>';
+    }).join('');
+  }
+
+  // --- MOTORE DI ANALISI MERCATO 100% DETERMINISTICO (ZERO AI) ---
+  function buildDeterministicMarketAnalysis(extracted) {
+    var ex = normalizeExtractedData(extracted);
+    var isGas = isGasSupply(ex);
+    var unit = isGas ? 'Smc' : 'kWh';
+    var refMonth = OFFICIAL_REF.meseChiusoRif || getLastClosedMonthIt(new Date());
+
+    var baseMarket = {
+      indice_storico_nome: isGas
+        ? ('ARERA Tutela Vulnerabilità Gas — CMEM,m (' + refMonth + ')')
+        : ('PUN Index GME + ARERA Vulnerabili/STG (' + refMonth + ')'),
+      indice_storico_valore: isGas
+        ? ('CMEM,m ' + formatNum(OFFICIAL_REF.gas.cmemmNov2026, 4) + ' €/Smc • Quota consumi vendita ' + formatNum(OFFICIAL_REF.gas.quotaConsumiVulnNov2026, 4) + ' €/Smc + QVD fissa ' + formatEur(OFFICIAL_REF.gas.qvdFissaVulnAnno) + '/anno')
+        : ('PUN ' + formatNum(OFFICIAL_REF.luce.punNov2026Netto, 4) + ' €/kWh netto (' + formatNum(OFFICIAL_REF.luce.punNov2026LordoPerdite, 4) + ' €/kWh lordo perdite 10%) • PCV ' + formatEur(OFFICIAL_REF.luce.pcvVulnAnno) + '/anno • STG γ ' + formatEur(OFFICIAL_REF.luce.stgGammaAnno) + '/anno'),
+      mese_riferimento_proiezione: refMonth,
+      scenari_annui: [],
+      suggerimenti_pratici: [],
+      grounding_sources: [
+        { title: 'ARERA — Valori ufficiali e Portale Offerte (Open Data)', url: 'https://www.arera.it' },
+        { title: 'GME — Indici PUN / PSV', url: 'https://www.mercatoelettrico.org' }
+      ],
+      note_metodologiche_proiezione: 'Analisi locale senza AI (100% offline/deterministica) calcolata con i parametri ufficiali ARERA/GME aggiornati al ' + formatDateIt(OFFICIAL_REF.verificatoIl) + ' e gli Open Data del Portale Offerte ARERA.'
+    };
+
+    var mk = normalizeScenariosMath(ex, baseMarket);
+
+    // 1. Spiegazione congruità deterministica in 3 frasi (Quota Consumi, Canone Fisso, Verdetto)
+    var s1 = (mk.scenari_annui && mk.scenari_annui[0]) || {};
+    var s2 = (mk.scenari_annui && mk.scenari_annui[1]) || {};
+    var s3 = (mk.scenari_annui && mk.scenari_annui[2]) || {};
+    var s4 = (mk.scenari_annui && mk.scenari_annui[3]) || {};
+
+    var userUnitP = parseFlexibleNumber(s1.prezzo_unitario_applicato);
+    var refUnitP = parseFlexibleNumber(s2.prezzo_unitario_applicato);
+    var userFixAnn = parseFlexibleNumber(s1.quota_fissa_annua_applicata);
+    var refFixAnn = parseFlexibleNumber(s2.quota_fissa_annua_applicata);
+
+    var frase1 = '';
+    if (!isNaN(userUnitP) && !isNaN(refUnitP) && refUnitP > 0) {
+      var diffUnitPct = ((userUnitP - refUnitP) / refUnitP) * 100;
+      var unitVerdict = diffUnitPct > 12 ? 'CARO' : (diffUnitPct > 3 ? 'LEGGERMENTE ALTO' : 'CONGRUO');
+      var pcsTxt = (isGas && ex.parametri_tecnici && ex.parametri_tecnici.pcs_p && Math.abs(ex.parametri_tecnici.pcs_p - 0.03852) > 0.0005)
+        ? (' (nota: il tuo PCS è ' + formatNum(ex.parametri_tecnici.pcs_p, 5) + ' GJ/Smc rispetto allo standard ARERA 0,03852)')
+        : '';
+      frase1 = '(1) QUOTA CONSUMI: il tuo prezzo unitario effettivo (' + formatNum(userUnitP, 4) + ' €/' + unit + (isGas ? '' : ', perdite incluse') + ') rispetto al riferimento ARERA di ' + refMonth + ' (' + formatNum(refUnitP, 4) + ' €/' + unit + ')' + pcsTxt + ' risulta ' + unitVerdict + ' (' + (diffUnitPct >= 0 ? '+' : '') + formatNum(diffUnitPct, 1) + '%).';
+    } else {
+      frase1 = '(1) QUOTA CONSUMI: prezzo unitario valutato sui dati inseriti.';
+    }
+
+    var frase2 = '';
+    if (!isNaN(userFixAnn) && !isNaN(refFixAnn)) {
+      var diffFix = userFixAnn - refFixAnn;
+      var fixVerdict = diffFix > 45 ? 'CARO' : (diffFix > 12 ? 'LEGGERMENTE ALTO' : 'CONGRUO');
+      var stgExtra = (!isGas && !isNonDomesticSupply(ex)) ? (' o ' + formatEur(OFFICIAL_REF.luce.stgGammaAnno) + '/anno in STG') : '';
+      frase2 = ' (2) CANONE FISSO: la tua quota fissa di vendita (' + formatEur(userFixAnn) + '/anno = ' + formatEur(userFixAnn / 12) + '/mese) rispetto al riferimento ARERA (' + formatEur(refFixAnn) + '/anno' + stgExtra + ') è ' + fixVerdict + '.';
+    }
+
+    var bestMarketTot = Math.min(
+      !isNaN(parseFlexibleNumber(s3.totale_annuo_ivato)) ? parseFlexibleNumber(s3.totale_annuo_ivato) : Infinity,
+      !isNaN(parseFlexibleNumber(s4.totale_annuo_ivato)) ? parseFlexibleNumber(s4.totale_annuo_ivato) : Infinity
+    );
+    var s1Tot = parseFlexibleNumber(s1.totale_annuo_ivato);
+    var saveBest = (!isNaN(s1Tot) && isFinite(bestMarketTot)) ? Math.round((s1Tot - bestMarketTot) * 100) / 100 : 0;
+    var frase3 = '';
+    if (saveBest >= 60) {
+      frase3 = ' (3) VERDETTO FINALE: la tua tariffa è migliorabile — passando alla migliore offerta attuale negli Open Data ARERA puoi risparmiare circa ' + formatEur(saveBest) + '/anno.';
+    } else if (saveBest > 15) {
+      frase3 = ' (3) VERDETTO FINALE: la tua tariffa è sostanzialmente competitiva, con un margine di risparmio contenuto (circa ' + formatEur(saveBest) + '/anno).';
+    } else {
+      frase3 = ' (3) VERDETTO FINALE: la tua tariffa è già molto competitiva rispetto alle attuali offerte sul mercato libero e al riferimento ARERA.';
+    }
+    mk.spiegazione_congruita = frase1 + frase2 + frase3;
+
+    // 2. Suggerimenti pratici deterministici
+    var tips = [];
+    if (!isNaN(userFixAnn) && userFixAnn >= 110) {
+      tips.push({
+        tipo: 'crit',
+        testo: 'Canone fisso di vendita elevato (' + formatEur(userFixAnn) + '/anno = ' + formatEur(userFixAnn / 12) + '/mese): incide molto soprattutto sui consumi medio-bassi. Valuta tariffe con quota fissa più contenuta.'
+      });
+    }
+    if (ex.tipo_lettura === 'Stimata' || ex.tipo_lettura === 'Mista') {
+      tips.push({
+        tipo: 'tip',
+        testo: 'Hai indicato letture stimate: comunica periodicamente l\'autolettura del contatore per evitare bollette di conguaglio improvvise.'
+      });
+    }
+    if (ex.scadenza_condizioni && ex.scadenza_condizioni !== 'Non rilevato') {
+      tips.push({
+        tipo: 'info',
+        testo: 'Scadenza condizioni economiche indicata: ' + ex.scadenza_condizioni + '. Controlla eventuali lettere di rinnovo del fornitore almeno 3 mesi prima della scadenza.'
+      });
+    }
+    if (!isGas && !isNonDomesticSupply(ex) && ex.mercato !== 'Servizio a Tutele Graduali (STG)') {
+      tips.push({
+        tipo: 'tip',
+        testo: 'Per i clienti domestici luce, verifica se puoi accedere alle tutele (Vulnerabili o STG con parametro γ ' + formatEur(OFFICIAL_REF.luce.stgGammaAnno) + '/anno) o confronta con il miglior prezzo fisso negli Open Data ARERA.'
+      });
+    }
+    if (saveBest >= 50) {
+      var bestType = (parseFlexibleNumber(s4.totale_annuo_ivato) <= parseFlexibleNumber(s3.totale_annuo_ivato)) ? 'a prezzo fisso' : 'a prezzo variabile';
+      tips.push({
+        tipo: 'tip',
+        testo: 'Sui tuoi consumi (' + formatNum(mk.consumo_annuo_usato, 0) + ' ' + unit + '/anno) la soluzione più conveniente negli Open Data ARERA oggi è ' + bestType + ' (risparmio stimato: ' + formatEur(saveBest) + '/anno). Verifica i dettagli nella sezione Offerte del report.'
+      });
+    }
+    if (tips.length === 0) {
+      tips.push({
+        tipo: 'info',
+        testo: 'Condizioni economiche nel complesso equilibrate: tieni monitorato il rinnovo annuale e ripeti il confronto quando cambiano gli indici ARERA.'
+      });
+    }
+    mk.suggerimenti_pratici = tips;
+
+    return mk;
+  }
+
+  window.submitManualWizard = async function() {
+    var errBox = document.getElementById('mwErrorBox');
+    if (errBox) errBox.style.display = 'none';
+
+    for (var s = 1; s <= 3; s++) {
+      var err = mwValidateStep(s);
+      if (err) {
+        if (errBox) {
+          errBox.textContent = err;
+          errBox.style.display = 'block';
+        } else {
+          alert(err);
+        }
+        return;
+      }
+    }
+
+    var isGas = mwState.supply === 'gas';
+    var ann = parseFlexibleNumber(document.getElementById('mwAnnualConsumption').value);
+    var per = parseFlexibleNumber(document.getElementById('mwPeriodConsumption').value);
+    var months = parseFlexibleNumber(document.getElementById('mwPeriodMonths').value) || 2;
+    if (mwState.priceSource === 'inverse') {
+      var invPer = parseFlexibleNumber(document.getElementById('mwInvPeriodCons').value);
+      var invM = parseFlexibleNumber(document.getElementById('mwInvMonths').value);
+      if ((isNaN(per) || per <= 0) && !isNaN(invPer) && invPer > 0) per = invPer;
+      if (!isNaN(invM) && invM > 0) months = invM;
+    }
+
+    var p = mwReadStep3Prices();
+    var totPaid = parseFlexibleNumber(document.getElementById('mwTotalPaid').value);
+    var canoneRai = parseFlexibleNumber(document.getElementById('mwCanoneRai').value);
+    var supplier = (document.getElementById('mwSupplier').value || '').trim() || 'Inserimento manuale';
+    var offerName = (document.getElementById('mwOfferName').value || '').trim() || ('Offerta manuale (' + p.sourceLabel + ')');
+    var clientType = document.getElementById('mwClientType').value || 'Domestico residente';
+    var marketType = document.getElementById('mwMarketType').value || 'Mercato Libero';
+    var readingType = document.getElementById('mwReadingType').value || 'Reale';
+    var expiryDate = (document.getElementById('mwExpiryDate').value || '').trim() || 'Non rilevato';
+    var periodLbl = (document.getElementById('mwPeriodLabel').value || '').trim();
+    var ivaAgev = Boolean(document.getElementById('mwIvaAgevolata10') && document.getElementById('mwIvaAgevolata10').checked);
+    var powerKw = !isGas ? (document.getElementById('mwPowerKw').value || '3') : null;
+    var gasPcs = isGas ? parseFlexibleNumber(document.getElementById('mwGasPcs').value) : NaN;
+
+    var activeLoc = (typeof getUserLocation === 'function' ? (getUserLocation() || '') : '').trim();
+
+    var rawExtracted = {
+      modalita_inserimento: 'manuale_guidato',
+      fornitura: isGas ? 'Gas Naturale' : 'Energia Elettrica',
+      unita: isGas ? 'Smc' : 'kWh',
+      fornitore: supplier,
+      offerta: offerName,
+      tipologia_cliente: clientType,
+      comune_fornitura: activeLoc || null,
+      mercato: marketType,
+      scadenza_condizioni: expiryDate,
+      periodo_inizio: periodLbl || 'Inserimento manuale',
+      periodo_fine: periodLbl ? '' : formatDateIt(new Date().toISOString()),
+      giorni_fatturati: (!isNaN(per) && per > 0) ? Math.round(months * 30.4) : null,
+      tipo_lettura: readingType,
+      consumo_annuo: (!isNaN(ann) && ann > 0) ? ann : null,
+      spesa_annua_bolletta: null,
+      parametri_tecnici: {
+        potenza_kw: powerKw,
+        uso_gas: isGas ? 'Riscaldamento / Uso domestico' : null,
+        classe_contatore: null,
+        coeff_c: null,
+        pcs_p: (isGas && !isNaN(gasPcs) && gasPcs > 0) ? gasPcs : (isGas ? 0.03852 : null)
+      },
+      totale_pagare: (!isNaN(totPaid) && totPaid > 0) ? totPaid : null,
+      canone_rai_o_estranei: (!isNaN(canoneRai) && canoneRai > 0) ? canoneRai : 0,
+      consumo_fatturato: (!isNaN(per) && per > 0) ? per : null,
+      dettaglio_fasce_scaglioni: 'Inserimento guidato manuale (' + p.sourceLabel + ')',
+      prezzo_medio_finito: null,
+      prezzo_materia_prima_unitario: p.unitPrice,
+      quota_fissa_vendita_mensile: p.fixedMonthly,
+      include_perdite_rete: p.includePerdite,
+      prezzo_include_dispacciamento: p.includeDisp,
+      iva_agevolata_10: ivaAgev,
+      scomposizione: [],
+      criticita_rilevate: []
+    };
+
+    try {
+      var extracted = normalizeExtractedData(rawExtracted);
+      var market = buildDeterministicMarketAnalysis(extracted);
+
+      var fullRecord = {
+        id: 'BP_' + Date.now(),
+        createdAt: new Date().toISOString(),
+        extracted: extracted,
+        market: market
+      };
+
+      await saveAnalysisToDB(fullRecord);
+      await loadHistoryList();
+      await renderReport(fullRecord);
+      closeManualWizard();
+      switchView('report');
+    } catch (err) {
+      console.error('Errore inserimento guidato:', err);
+      if (errBox) {
+        errBox.textContent = 'Errore durante il calcolo: ' + (err.message || err);
+        errBox.style.display = 'block';
+      }
     }
   };
 
